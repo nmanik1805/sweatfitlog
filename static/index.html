@@ -61,34 +61,188 @@ h1{font-size:1.3rem;margin:4px 0 2px}
 .link{background:none;border:none;color:var(--muted);text-decoration:underline;font-size:.8rem;cursor:pointer;padding:8px 0}
 .sync{font-size:.75rem;color:var(--muted);text-align:right;margin:-8px 0 8px}
 .sync.bad{color:#d1453b}
+h2{font-size:1.05rem;margin:0 0 6px}
+.userbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.userbar h1{margin:0}
+.tabs2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.tabs2 .tab{padding:12px 0;font-size:.95rem}
+label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 4px}
+.chk{display:flex;align-items:center;gap:8px;font-size:.85rem;margin:10px 0;color:var(--muted)}
+.chk input{width:auto}
+input,select,textarea{width:100%;font:inherit;font-size:1rem;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{display:block;width:100%;background:var(--accent);color:#fff;border:none;border-radius:12px;padding:13px;font:inherit;font-weight:700;cursor:pointer;margin-top:12px}
+.btn.secondary{background:var(--card);color:var(--text);border:1px solid var(--line)}
+.btn.small{width:auto;margin:0;padding:9px 16px;font-size:.85rem}
+.btn:disabled{opacity:.6}
+.err{color:#d1453b;font-size:.75rem;min-height:1.1em;margin-top:3px}
+.err.okmsg{color:var(--ok)}
+.hint{color:var(--muted);font-size:.75rem;margin-top:3px}
+.pid{font-size:1.7rem;font-weight:800;letter-spacing:.1em;text-align:center;margin:10px 0 2px;color:var(--accent);user-select:all}
+.stat{display:flex;gap:8px;margin:12px 0}
+.stat div{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+.stat b{display:block;font-size:1.1rem}.stat span{font-size:.7rem;color:var(--muted)}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:.85rem;padding:6px 0;border-top:1px solid var(--line)}
+.kv span{color:var(--muted)}.kv b{font-weight:600;word-break:break-all;text-align:right}
+.pid.small{font-size:1.25rem;letter-spacing:.08em;margin:8px 0}
 </style>
 </head>
 <body>
 <main>
-  <h1>SweatFitLog</h1>
-  <div class="sub">Tap an exercise when you finish it. Warm up 5 min before, stretch 5 min after.</div>
-  <div class="sync" id="sync">Starting...</div>
+  <!-- ===== Login / Sign up ===== -->
+  <div id="authView" hidden>
+    <h1>SweatFitLog</h1>
+    <div class="sub">Log your workouts and track your progress.</div>
 
-  <div class="card">
-    <div class="weekrow">
-      <button id="prev" aria-label="Previous week">&#8592;</button>
-      <div class="weektitle"><b id="wtitle">Week 1</b><div class="pct" id="wpct"></div></div>
-      <button id="next" aria-label="Next week">&#8594;</button>
+    <div class="card" id="welcomeBox" hidden>
+      <h2 id="wbTitle">Welcome!</h2>
+      <div class="hint">Your Profile ID. You can log in with it, your mobile number, or your email.</div>
+      <div class="pid" id="newPid"></div>
+      <div class="hint" style="margin-top:16px">Your <b>recovery code</b>. It is shown only once. You need it to reset a forgotten password, so save it somewhere safe or take a screenshot.</div>
+      <div class="pid small" id="newRecovery"></div>
+      <button class="btn secondary" id="copyRecovery" type="button">Copy recovery code</button>
+      <button class="btn" id="welcomeGo" type="button">Continue</button>
     </div>
-    <div class="bar"><i id="wbar"></i></div>
+
+    <div id="authForms">
+      <div class="tabs2">
+        <button class="tab sel" id="tabLogin" type="button">Login</button>
+        <button class="tab" id="tabSignup" type="button">Sign up</button>
+      </div>
+
+      <form class="card" id="loginForm" novalidate>
+        <label class="f" for="l_ident">Profile ID, mobile number or email</label>
+        <input id="l_ident" autocomplete="username" autocapitalize="off" placeholder="SFLXXXXXX, 98xxxxxx10 or you@mail.com">
+        <label class="f" for="l_pass">Password</label>
+        <input id="l_pass" type="password" autocomplete="current-password">
+        <label class="chk"><input type="checkbox" id="l_show"> Show password</label>
+        <div class="err" id="loginMsg"></div>
+        <button class="btn" id="loginBtn" type="submit">Log in</button>
+        <button class="link" id="forgotLink" type="button" style="margin-top:8px">Forgot password?</button>
+      </form>
+
+      <form class="card" id="resetForm" novalidate hidden>
+        <h2>Reset password</h2>
+        <div class="hint">Enter your Profile ID, mobile number or email, the recovery code you saved when you signed up, and a new password.</div>
+        <label class="f" for="r_ident">Profile ID, mobile number or email</label>
+        <input id="r_ident" autocomplete="username" autocapitalize="off">
+        <label class="f" for="r_code">Recovery code</label>
+        <input id="r_code" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX" maxlength="20">
+        <div class="err" id="err-r_code"></div>
+        <label class="f" for="r_new">New password</label>
+        <input id="r_new" type="password" autocomplete="new-password" maxlength="128">
+        <div class="hint">At least 8 characters, with a letter and a number.</div>
+        <div class="err" id="err-r_new"></div>
+        <label class="f" for="r_confirm">Confirm new password</label>
+        <input id="r_confirm" type="password" autocomplete="new-password" maxlength="128">
+        <div class="err" id="err-r_confirm"></div>
+        <div class="err" id="resetMsg"></div>
+        <button class="btn" id="resetBtn" type="submit">Reset password</button>
+        <button class="link" id="backLogin" type="button" style="margin-top:8px">Back to login</button>
+      </form>
+
+      <form class="card" id="signupForm" novalidate hidden>
+        <h2>Account</h2>
+        <label class="f" for="s_email">Email</label>
+        <input id="s_email" type="email" autocomplete="email" autocapitalize="off" maxlength="254">
+        <div class="err" id="err-s_email"></div>
+        <label class="f" for="s_mobile">Mobile number</label>
+        <input id="s_mobile" type="tel" inputmode="numeric" autocomplete="tel" placeholder="10-digit number" maxlength="17">
+        <div class="err" id="err-s_mobile"></div>
+        <label class="f" for="s_password">Password</label>
+        <input id="s_password" type="password" autocomplete="new-password" maxlength="128">
+        <div class="hint">At least 8 characters, with a letter and a number.</div>
+        <div class="err" id="err-s_password"></div>
+        <label class="f" for="s_confirm">Confirm password</label>
+        <input id="s_confirm" type="password" autocomplete="new-password" maxlength="128">
+        <div class="err" id="err-s_confirm"></div>
+        <h2 style="margin-top:18px">About you</h2>
+        <div id="signupFields"></div>
+        <div class="err" id="signupMsg"></div>
+        <button class="btn" id="signupBtn" type="submit">Create account</button>
+      </form>
+    </div>
   </div>
 
-  <div class="tabs" id="tabs"></div>
-  <div id="day"></div>
+  <!-- ===== Tracker ===== -->
+  <div id="appView" hidden>
+    <div class="userbar">
+      <div><h1>SweatFitLog</h1><div class="pct" id="uLine"></div></div>
+      <button class="btn small secondary" id="openProfile" type="button">Profile</button>
+    </div>
+    <div class="sub">Tap an exercise when you finish it. Warm up 5 min before, stretch 5 min after.</div>
+    <div class="sync" id="sync">Starting...</div>
 
-  <div class="card">
-    <div class="dayhead"><h2>All weeks</h2><span class="pct">Tap a week to open it</span></div>
-    <div class="weeks" id="weeks"></div>
+    <div class="card">
+      <div class="weekrow">
+        <button id="prev" aria-label="Previous week">&#8592;</button>
+        <div class="weektitle"><b id="wtitle">Week 1</b><div class="pct" id="wpct"></div></div>
+        <button id="next" aria-label="Next week">&#8594;</button>
+      </div>
+      <div class="bar"><i id="wbar"></i></div>
+    </div>
+
+    <div class="tabs" id="tabs"></div>
+    <div id="day"></div>
+
+    <div class="card">
+      <div class="dayhead"><h2>All weeks</h2><span class="pct">Tap a week to open it</span></div>
+      <div class="weeks" id="weeks"></div>
+    </div>
+
+    <div class="foot">
+      <button class="link" id="resetWeek">Clear this week</button>
+    </div>
   </div>
 
-  <div class="foot">
-    <button class="link" id="resetWeek">Clear this week</button>
-    <button class="link" id="changeKey">Change access key</button>
+  <!-- ===== Profile ===== -->
+  <div id="profileView" hidden>
+    <div class="userbar"><h1>Profile</h1><button class="btn small secondary" id="backApp" type="button">Back</button></div>
+    <div class="card">
+      <div class="pid" id="pPid"></div>
+      <div class="hint" style="text-align:center">Your Profile ID</div>
+      <div class="stat">
+        <div><b id="pAge">-</b><span>Age</span></div>
+        <div><b id="pBmi">-</b><span>BMI</span></div>
+        <div><b id="pWt">-</b><span>Weight kg</span></div>
+      </div>
+      <div class="kv"><span>Email</span><b id="pEmail"></b></div>
+      <div class="kv"><span>Mobile</span><b id="pMobile"></b></div>
+      <div class="kv"><span>Member since</span><b id="pSince"></b></div>
+    </div>
+    <div class="card">
+      <h2>Your details</h2>
+      <div id="profFields"></div>
+      <div class="err" id="profMsg"></div>
+      <button class="btn" id="saveProfile" type="button">Save changes</button>
+    </div>
+    <div class="card">
+      <h2>Weight history</h2>
+      <div id="wlog" class="hint"></div>
+    </div>
+    <div class="card">
+      <h2>Change password</h2>
+      <label class="f" for="c_cur">Current password</label>
+      <input id="c_cur" type="password" autocomplete="current-password">
+      <div class="err" id="err-c_cur"></div>
+      <label class="f" for="c_new">New password</label>
+      <input id="c_new" type="password" autocomplete="new-password">
+      <div class="err" id="err-c_new"></div>
+      <div class="err" id="pwMsg"></div>
+      <button class="btn secondary" id="changePw" type="button">Update password</button>
+    </div>
+    <div class="card">
+      <h2>Recovery code</h2>
+      <div class="hint">Used to reset a forgotten password. A new code makes the old one stop working, and it is shown only once. If your account was created before this feature, generate your first code here.</div>
+      <label class="f" for="rc_pass">Your password</label>
+      <input id="rc_pass" type="password" autocomplete="current-password">
+      <div class="err" id="err-rc_pass"></div>
+      <div class="pid small" id="pRecovery" hidden></div>
+      <div class="err" id="rcMsg"></div>
+      <button class="btn secondary" id="genRecovery" type="button">Generate new recovery code</button>
+    </div>
+    <button class="btn secondary" id="logout" type="button" style="margin-bottom:24px">Log out</button>
   </div>
 </main>
 
@@ -107,55 +261,311 @@ var DAYS=[
 {d:"Sat",f:"Leg-focused HIIT",ex:[["Jumping jacks","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-jumping-jacks.webp"],["Squat jumps","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-squat-jumps.webp"],["High knees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-high-knees.webp"],["Mountain climbers","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-mountain-climbers.webp"],["Skater hops","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-skater-hops.webp"],["Step-back burpees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-step-back-burpees.webp"]]},
 {d:"Sun",f:"Rest",ex:[["Easy walk with the family","Any pace",""]]}
 ];
-var WEEKS=12, KEY="homeWorkoutTracker.v2", KEYNAME="homeWorkoutTracker.apiKey";
+var WEEKS=12, LASTKEY="sfl.last";
+var me=null, loggedIn=false, flushing=false;
 var state={week:1,day:(new Date().getDay()+6)%7,done:{},pending:[]};
-var flushing=false;
+function $(id){return document.getElementById(id);}
 
-/* ---------- local storage ---------- */
-function load(){try{var s=localStorage.getItem(KEY);if(s){var o=JSON.parse(s);state.done=o.done||{};state.week=o.week||1;state.pending=o.pending||[];}}catch(e){}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({week:state.week,done:state.done,pending:state.pending}));}catch(e){}}
-function getKey(force){
-  var key=null;try{key=localStorage.getItem(KEYNAME);}catch(e){}
-  if(!key||force){key=window.prompt("Enter your tracker access key (the TRACKER_KEY you set on the server):","")||"";
-    try{localStorage.setItem(KEYNAME,key);}catch(e){}}
-  return key;
+/* ---------- local cache (per profile) ---------- */
+function skey(){return "sfl.v3."+(me?me.profile_id:"anon");}
+function load(){
+  state.done={};state.pending=[];state.week=1;
+  try{var s=localStorage.getItem(skey());if(s){var o=JSON.parse(s);state.done=o.done||{};state.week=o.week||1;state.pending=o.pending||[];}}catch(e){}
 }
+function save(){try{localStorage.setItem(skey(),JSON.stringify({week:state.week,done:state.done,pending:state.pending}));}catch(e){}}
+function cacheProfile(){try{localStorage.setItem(LASTKEY,JSON.stringify(me));}catch(e){}}
 
-/* ---------- server sync (MongoDB via Flask API) ---------- */
-function api(method,path,body,retry){
-  return fetch(path,{method:method,headers:{"Content-Type":"application/json","X-API-Key":getKey(false)||""},body:body?JSON.stringify(body):undefined})
-  .then(function(r){
-    if(r.status===401&&!retry){getKey(true);return api(method,path,body,true);}
-    if(!r.ok)throw new Error("http "+r.status);
-    return r.json();
+/* ---------- API ---------- */
+function api(method,path,body){
+  var opt={method:method,credentials:"same-origin",headers:{}};
+  if(body!==undefined){opt.headers["Content-Type"]="application/json";opt.body=JSON.stringify(body);}
+  return fetch(path,opt).then(function(r){
+    return r.json().catch(function(){return {};}).then(function(data){
+      if(!r.ok){var e=new Error(data.error||("Request failed ("+r.status+")"));e.status=r.status;e.data=data;throw e;}
+      return data;
+    });
   });
 }
+
+/* ---------- views ---------- */
+function showView(name){
+  ["auth","app","profile"].forEach(function(n){$(n+"View").hidden=(n!==name);});
+  window.scrollTo(0,0);
+}
+function showAuth(msg){
+  loggedIn=false;
+  $("welcomeBox").hidden=true;$("authForms").hidden=false;
+  $("loginMsg").textContent=msg||"";
+  showView("auth");
+}
+function selectTab(login){
+  $("tabLogin").className="tab"+(login?" sel":"");
+  $("tabSignup").className="tab"+(login?"":" sel");
+  $("loginForm").hidden=!login;$("signupForm").hidden=login;$("resetForm").hidden=true;
+}
+function sessionExpired(){showAuth("Your session expired. Please log in again. Offline changes are kept and will sync after you log in.");}
+
+/* ---------- shared profile fields ---------- */
+var GENDERS=[["","Select"],["male","Male"],["female","Female"],["other","Other"],["prefer_not","Prefer not to say"]];
+var ACTIVITY=[["","Select"],["sedentary","Mostly sitting (desk job)"],["light","Light (some walking)"],["moderate","Moderate (active most days)"],["active","Very active"]];
+var DIETS=[["","Select"],["non_veg","Non-vegetarian"],["eggetarian","Eggetarian"],["veg","Vegetarian"]];
+var GOALS=[["","Select"],["lose_weight","Lose weight / belly fat"],["build_muscle","Build muscle"],["stay_fit","Stay fit"]];
+var FIELDS=["name","gender","dob","height_cm","weight_kg","goal_weight_kg","activity","diet","goal","notes"];
+function opts(list){return list.map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>';}).join("");}
+function fld(p,id,label,inner){return '<label class="f" for="'+p+id+'">'+label+'</label>'+inner+'<div class="err" id="err-'+p+id+'"></div>';}
+function fieldsHTML(p){
+  return fld(p,"name","Full name",'<input id="'+p+'name" autocomplete="name" maxlength="60">')
+   +'<div class="row2"><div>'+fld(p,"gender","Gender",'<select id="'+p+'gender">'+opts(GENDERS)+'</select>')+'</div>'
+   +'<div>'+fld(p,"dob","Date of birth",'<input type="date" id="'+p+'dob">')+'</div></div>'
+   +'<div class="row2"><div>'+fld(p,"height_cm","Height (cm)",'<input type="number" inputmode="decimal" step="0.1" id="'+p+'height_cm" placeholder="e.g. 170">')+'</div>'
+   +'<div>'+fld(p,"weight_kg","Weight (kg)",'<input type="number" inputmode="decimal" step="0.1" id="'+p+'weight_kg" placeholder="e.g. 82">')+'</div></div>'
+   +'<div class="row2"><div>'+fld(p,"goal_weight_kg","Goal weight (kg, optional)",'<input type="number" inputmode="decimal" step="0.1" id="'+p+'goal_weight_kg" placeholder="e.g. 72">')+'</div>'
+   +'<div>'+fld(p,"activity","Daily activity",'<select id="'+p+'activity">'+opts(ACTIVITY)+'</select>')+'</div></div>'
+   +'<div class="row2"><div>'+fld(p,"diet","Diet",'<select id="'+p+'diet">'+opts(DIETS)+'</select>')+'</div>'
+   +'<div>'+fld(p,"goal","Goal",'<select id="'+p+'goal">'+opts(GOALS)+'</select>')+'</div></div>'
+   +fld(p,"notes","Injuries or limitations (optional)",'<textarea id="'+p+'notes" rows="2" maxlength="300"></textarea>');
+}
+function val(id){return $(id).value.trim();}
+function numOrNull(s){var x=parseFloat(s);return isNaN(x)?null:x;}
+function readProfile(p){
+  return {name:val(p+"name"),gender:val(p+"gender"),dob:val(p+"dob"),height_cm:numOrNull(val(p+"height_cm")),
+    weight_kg:numOrNull(val(p+"weight_kg")),goal_weight_kg:numOrNull(val(p+"goal_weight_kg")),
+    activity:val(p+"activity"),diet:val(p+"diet"),goal:val(p+"goal"),notes:val(p+"notes")};
+}
+function fillProfile(p,d){FIELDS.forEach(function(f){$(p+f).value=(d[f]==null?"":d[f]);});}
+function setMsg(id,text,ok){var el=$(id);if(!el)return;el.textContent=text||"";el.className="err"+(ok?" okmsg":"");}
+function clearErrors(p,extra){FIELDS.concat(extra||[]).forEach(function(f){setMsg("err-"+p+f,"");});}
+function showErrors(p,errors,generalId){
+  var general=[];
+  Object.keys(errors||{}).forEach(function(k){
+    if($("err-"+p+k))setMsg("err-"+p+k,errors[k]);else general.push(errors[k]);
+  });
+  if(general.length&&generalId)setMsg(generalId,general.join(" "));
+}
+function ageFrom(dob){
+  var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(dob||"");if(!m)return null;
+  var y=+m[1],mo=+m[2],d=+m[3],t=new Date();
+  var age=t.getFullYear()-y-((t.getMonth()+1<mo||(t.getMonth()+1===mo&&t.getDate()<d))?1:0);
+  return isNaN(age)?null:age;
+}
+function profileErrors(v){
+  var e={},a=ageFrom(v.dob);
+  if(v.name.length<2||v.name.length>60)e.name="Enter your full name (2-60 characters).";
+  if(!v.gender)e.gender="Select your gender.";
+  if(a===null||a<14||a>100)e.dob="Enter a valid date of birth.";
+  if(v.height_cm===null||v.height_cm<100||v.height_cm>250)e.height_cm="Height must be 100-250 cm.";
+  if(v.weight_kg===null||v.weight_kg<30||v.weight_kg>300)e.weight_kg="Weight must be 30-300 kg.";
+  if(v.goal_weight_kg!==null&&(v.goal_weight_kg<30||v.goal_weight_kg>300))e.goal_weight_kg="Goal weight must be 30-300 kg.";
+  if(!v.activity)e.activity="Select your activity level.";
+  if(!v.diet)e.diet="Select your diet type.";
+  if(!v.goal)e.goal="Select your goal.";
+  return e;
+}
+var EMAIL_RE=/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
+function normMobile(s){
+  var d=String(s||"").replace(/[\s\-()]/g,"");
+  if(d.charAt(0)==="+")d=d.slice(1);
+  if(d.indexOf("91")===0&&d.length===12)d=d.slice(2);else if(d.charAt(0)==="0"&&d.length===11)d=d.slice(1);
+  return /^[6-9]\d{9}$/.test(d)?d:null;
+}
+function pwError(p){
+  if(p.length<8||p.length>128)return "Password must be 8-128 characters.";
+  if(!/[A-Za-z]/.test(p)||!/\d/.test(p))return "Password must contain at least one letter and one number.";
+  return "";
+}
+
+/* ---------- sign up / login ---------- */
+function checkAvailable(field,inputId){
+  var raw=val(inputId),errId="err-"+inputId;
+  if(!raw){setMsg(errId,"");return;}
+  var okLocal=field==="email"?EMAIL_RE.test(raw.toLowerCase()):!!normMobile(raw);
+  if(!okLocal){setMsg(errId,field==="email"?"Enter a valid email address.":"Enter a valid 10-digit mobile number.");return;}
+  api("GET","/api/check?field="+field+"&value="+encodeURIComponent(raw)).then(function(r){
+    if(val(inputId)===raw)setMsg(errId,r.message,r.available);
+  }).catch(function(){});
+}
+$("tabLogin").onclick=function(){selectTab(true);};
+$("tabSignup").onclick=function(){selectTab(false);};
+$("l_show").onchange=function(){$("l_pass").type=this.checked?"text":"password";};
+$("s_email").onblur=function(){checkAvailable("email","s_email");};
+$("s_mobile").onblur=function(){checkAvailable("mobile","s_mobile");};
+
+$("loginForm").onsubmit=function(ev){
+  ev.preventDefault();
+  var ident=val("l_ident"),pass=$("l_pass").value;
+  if(!ident||!pass){setMsg("loginMsg","Enter your ID and password.");return;}
+  var btn=$("loginBtn");btn.disabled=true;setMsg("loginMsg","");
+  api("POST","/api/login",{identifier:ident,password:pass}).then(function(p){
+    $("l_pass").value="";enter(p);
+  }).catch(function(e){
+    setMsg("loginMsg",e.status?e.message:"No internet connection. Please try again.");
+  }).then(function(){btn.disabled=false;});
+};
+
+$("signupForm").onsubmit=function(ev){
+  ev.preventDefault();
+  clearErrors("s_",["email","mobile","password","confirm"]);setMsg("signupMsg","");
+  var v=readProfile("s_"),errs=profileErrors(v);
+  var email=val("s_email").toLowerCase(),mobile=normMobile(val("s_mobile")),pw=$("s_password").value;
+  if(!EMAIL_RE.test(email))errs.email="Enter a valid email address.";
+  if(!mobile)errs.mobile="Enter a valid 10-digit mobile number.";
+  var pe=pwError(pw);if(pe)errs.password=pe;
+  if(pw!==$("s_confirm").value)errs.confirm="Passwords do not match.";
+  if(Object.keys(errs).length){showErrors("s_",errs,"signupMsg");setMsg("signupMsg","Please fix the highlighted fields.");return;}
+  v.email=email;v.mobile=mobile;v.password=pw;
+  var btn=$("signupBtn");btn.disabled=true;
+  api("POST","/api/signup",v).then(function(p){
+    showWelcome("Welcome!",p);
+    $("signupForm").reset();$("s_password").value="";$("s_confirm").value="";
+  }).catch(function(e){
+    if(e.data&&e.data.errors){showErrors("s_",e.data.errors,"signupMsg");setMsg("signupMsg","Please fix the highlighted fields.");}
+    else setMsg("signupMsg",e.status?e.message:"No internet connection. Please try again.");
+  }).then(function(){btn.disabled=false;});
+};
+function showWelcome(title,p){
+  var code=p.recovery_code;delete p.recovery_code;   // the code is never stored on the phone
+  me=p;
+  $("wbTitle").textContent=title;
+  $("newPid").textContent=p.profile_id;
+  $("newRecovery").textContent=code;
+  $("authForms").hidden=true;$("welcomeBox").hidden=false;showView("auth");
+}
+$("welcomeGo").onclick=function(){$("newRecovery").textContent="";enter(me);};
+$("copyRecovery").onclick=function(){
+  var btn=this,t=$("newRecovery").textContent;
+  try{navigator.clipboard.writeText(t).then(function(){btn.textContent="Copied";},function(){btn.textContent="Select the code and copy it";});}
+  catch(e){btn.textContent="Select the code and copy it";}
+};
+
+/* ---------- forgot password ---------- */
+$("forgotLink").onclick=function(){$("loginForm").hidden=true;$("resetForm").hidden=false;setMsg("resetMsg","");$("r_ident").value=val("l_ident");};
+$("backLogin").onclick=function(){selectTab(true);};
+$("resetForm").onsubmit=function(ev){
+  ev.preventDefault();
+  ["r_code","r_new","r_confirm"].forEach(function(id){setMsg("err-"+id,"");});setMsg("resetMsg","");
+  var ident=val("r_ident"),code=val("r_code"),nw=$("r_new").value,bad=false;
+  if(!ident){setMsg("resetMsg","Enter your Profile ID, mobile number or email.");bad=true;}
+  if(!code){setMsg("err-r_code","Enter your recovery code.");bad=true;}
+  var pe=pwError(nw);if(pe){setMsg("err-r_new",pe);bad=true;}
+  if(nw!==$("r_confirm").value){setMsg("err-r_confirm","Passwords do not match.");bad=true;}
+  if(bad)return;
+  var btn=$("resetBtn");btn.disabled=true;
+  api("POST","/api/password/reset",{identifier:ident,code:code,"new":nw}).then(function(p){
+    $("resetForm").reset();showWelcome("Password updated",p);
+  }).catch(function(e){
+    if(e.data&&e.data.errors){setMsg("err-r_new",e.data.errors["new"]||"");}
+    else setMsg("resetMsg",e.status?e.message:"No internet connection. Please try again.");
+  }).then(function(){btn.disabled=false;});
+};
+
+/* ---------- entering the app ---------- */
+function enter(p){
+  me=p;loggedIn=true;cacheProfile();load();
+  $("uLine").textContent=me.name+" \u00B7 "+me.profile_id;
+  showView("app");render();
+  flush().then(pull);
+}
+function boot(){
+  api("GET","/api/me").then(enter).catch(function(e){
+    if(e.status===401){showAuth();return;}
+    var cached=null;try{cached=JSON.parse(localStorage.getItem(LASTKEY)||"null");}catch(x){}
+    if(cached&&cached.profile_id){enter(cached);}   // offline: open with saved data
+    else showAuth("No internet connection. Please connect and try again.");
+  });
+}
+
+/* ---------- profile screen ---------- */
+function renderProfile(){
+  $("pPid").textContent=me.profile_id;
+  $("pAge").textContent=me.age==null?"-":me.age;
+  $("pBmi").textContent=me.bmi==null?"-":me.bmi;
+  $("pWt").textContent=me.weight_kg;
+  $("pEmail").textContent=me.email;$("pMobile").textContent="+91 "+me.mobile;$("pSince").textContent=me.member_since||"-";
+  fillProfile("p_",me);clearErrors("p_");setMsg("profMsg","");setMsg("pwMsg","");$("pRecovery").hidden=true;$("pRecovery").textContent="";$("rc_pass").value="";setMsg("rcMsg","");setMsg("err-rc_pass","");
+  var log=(me.weight_log||[]).slice().reverse().slice(0,8),box=$("wlog");box.innerHTML="";
+  if(!log.length){box.textContent="No entries yet.";return;}
+  log.forEach(function(r){var d=document.createElement("div");d.className="kv";
+    var a=document.createElement("span");a.textContent=r.date;var b=document.createElement("b");b.textContent=r.kg+" kg";
+    d.appendChild(a);d.appendChild(b);box.appendChild(d);});
+}
+$("openProfile").onclick=function(){renderProfile();showView("profile");};
+$("backApp").onclick=function(){showView("app");render();};
+$("saveProfile").onclick=function(){
+  clearErrors("p_");setMsg("profMsg","");
+  var v=readProfile("p_"),errs=profileErrors(v);
+  if(Object.keys(errs).length){showErrors("p_",errs,"profMsg");setMsg("profMsg","Please fix the highlighted fields.");return;}
+  var btn=this;btn.disabled=true;
+  api("PUT","/api/me",v).then(function(p){
+    me=p;cacheProfile();renderProfile();$("uLine").textContent=me.name+" \u00B7 "+me.profile_id;setMsg("profMsg","Saved.",true);
+  }).catch(function(e){
+    if(e.status===401){sessionExpired();return;}
+    if(e.data&&e.data.errors){showErrors("p_",e.data.errors,"profMsg");setMsg("profMsg","Please fix the highlighted fields.");}
+    else setMsg("profMsg",e.status?e.message:"You are offline. Connect to the internet to save.");
+  }).then(function(){btn.disabled=false;});
+};
+$("changePw").onclick=function(){
+  setMsg("err-c_cur","");setMsg("err-c_new","");setMsg("pwMsg","");
+  var cur=$("c_cur").value,nw=$("c_new").value;
+  if(!cur){setMsg("err-c_cur","Enter your current password.");return;}
+  var pe=pwError(nw);if(pe){setMsg("err-c_new",pe);return;}
+  var btn=this;btn.disabled=true;
+  api("PUT","/api/me/password",{current:cur,"new":nw}).then(function(){
+    $("c_cur").value="";$("c_new").value="";setMsg("pwMsg","Password updated.",true);
+  }).catch(function(e){
+    if(e.status===401){sessionExpired();return;}
+    if(e.data&&e.data.errors){setMsg("err-c_cur",e.data.errors.current||"");setMsg("err-c_new",e.data.errors["new"]||"");}
+    else setMsg("pwMsg",e.status?e.message:"You are offline. Connect to the internet to change your password.");
+  }).then(function(){btn.disabled=false;});
+};
+$("genRecovery").onclick=function(){
+  setMsg("err-rc_pass","");setMsg("rcMsg","");
+  var pw=$("rc_pass").value;
+  if(!pw){setMsg("err-rc_pass","Enter your password to continue.");return;}
+  var btn=this;btn.disabled=true;
+  api("POST","/api/recovery-code",{password:pw}).then(function(r){
+    $("rc_pass").value="";$("pRecovery").textContent=r.recovery_code;$("pRecovery").hidden=false;
+    setMsg("rcMsg","Save this code now. It will not be shown again, and your old code no longer works.",true);
+  }).catch(function(e){
+    if(e.status===401){sessionExpired();return;}
+    if(e.data&&e.data.errors){setMsg("err-rc_pass",e.data.errors.password||"");}
+    else setMsg("rcMsg",e.status?e.message:"You are offline. Connect to the internet to generate a code.");
+  }).then(function(){btn.disabled=false;});
+};
+$("logout").onclick=function(){
+  var btn=this;btn.disabled=true;
+  api("POST","/api/logout",{}).then(function(){
+    try{localStorage.removeItem(LASTKEY);}catch(e){}
+    me=null;showAuth();selectTab(true);
+  }).catch(function(){setMsg("profMsg","You need an internet connection to log out.");}).then(function(){btn.disabled=false;});
+};
+
+/* ---------- workout sync (MongoDB via the API) ---------- */
 function setStatus(){
-  var el=document.getElementById("sync");
+  var el=$("sync");
   if(state.pending.length){el.textContent=(navigator.onLine?"Syncing ":"Offline, ")+state.pending.length+" change"+(state.pending.length>1?"s":"")+" pending";el.className="sync bad";}
   else{el.textContent="Saved to cloud";el.className="sync";}
 }
 function flush(){
-  if(flushing||!navigator.onLine||!state.pending.length){setStatus();return Promise.resolve();}
+  if(!loggedIn||flushing||!navigator.onLine||!state.pending.length){setStatus();return Promise.resolve();}
   flushing=true;
   function next(){
     if(!state.pending.length){flushing=false;save();setStatus();return Promise.resolve();}
     var p=state.pending[0];
     return api("PUT","/api/progress/"+p.w+"/"+p.d+"/"+p.i,{done:p.v}).then(function(){state.pending.shift();save();return next();});
   }
-  return next().catch(function(){flushing=false;setStatus();});
+  return next().catch(function(e){flushing=false;if(e&&e.status===401)sessionExpired();else setStatus();});
 }
 function pull(){
-  if(!navigator.onLine)return Promise.resolve();
+  if(!loggedIn||!navigator.onLine)return Promise.resolve();
   return api("GET","/api/progress").then(function(server){
     var done={};
     Object.keys(server).forEach(function(w){server[w].forEach(function(dk){done[w+"-"+dk]=true;});});
     state.pending.forEach(function(p){var key=p.w+"-"+p.d+"-"+p.i;if(p.v)done[key]=true;else delete done[key];});
     state.done=done;save();render();
-  }).catch(function(){});
+  }).catch(function(e){if(e&&e.status===401)sessionExpired();});
 }
 
-/* ---------- logic ---------- */
+/* ---------- tracker logic ---------- */
 function k(w,d,i){return w+"-"+d+"-"+i;}
 function dayCount(w,d){var n=0,t=DAYS[d].ex.length;for(var i=0;i<t;i++)if(state.done[k(w,d,i)])n++;return [n,t];}
 function weekCount(w){var n=0,t=0;for(var d=0;d<7;d++){var c=dayCount(w,d);n+=c[0];t+=c[1];}return [n,t];}
@@ -167,13 +577,13 @@ function setDone(w,d,i,v){
 
 function render(){
   var w=state.week, wc=weekCount(w), pct=Math.round(wc[0]/wc[1]*100);
-  document.getElementById("wtitle").textContent="Week "+w+" of "+WEEKS;
-  document.getElementById("wpct").textContent=wc[0]+" of "+wc[1]+" done ("+pct+"%)";
-  document.getElementById("wbar").style.width=pct+"%";
-  document.getElementById("prev").disabled=w<=1;
-  document.getElementById("next").disabled=w>=WEEKS;
+  $("wtitle").textContent="Week "+w+" of "+WEEKS;
+  $("wpct").textContent=wc[0]+" of "+wc[1]+" done ("+pct+"%)";
+  $("wbar").style.width=pct+"%";
+  $("prev").disabled=w<=1;
+  $("next").disabled=w>=WEEKS;
 
-  var tabs=document.getElementById("tabs");tabs.innerHTML="";
+  var tabs=$("tabs");tabs.innerHTML="";
   DAYS.forEach(function(day,d){
     var c=dayCount(w,d),b=document.createElement("button");
     b.className="tab"+(d===state.day?" sel":"")+(c[0]===c[1]?" full":"");
@@ -182,7 +592,7 @@ function render(){
     tabs.appendChild(b);
   });
 
-  var d=state.day, day=DAYS[d], c=dayCount(w,d), box=document.getElementById("day");
+  var d=state.day, day=DAYS[d], c=dayCount(w,d), box=$("day");
   box.innerHTML="";
   var head=document.createElement("div");head.className="dayhead";
   head.innerHTML="<h2>"+day.d+": "+day.f+"</h2><span class='pct'>"+c[0]+"/"+c[1]+"</span>";
@@ -202,7 +612,7 @@ function render(){
     box.appendChild(b);
   });
 
-  var wk=document.getElementById("weeks");wk.innerHTML="";
+  var wk=$("weeks");wk.innerHTML="";
   for(var n=1;n<=WEEKS;n++){(function(n){
     var c2=weekCount(n),p=Math.round(c2[0]/c2[1]*100),b=document.createElement("button");
     b.className="wk"+(n===w?" cur":"")+(p===100?" done":"");
@@ -213,10 +623,9 @@ function render(){
   setStatus();
 }
 
-document.getElementById("prev").onclick=function(){if(state.week>1){state.week--;save();render();}};
-document.getElementById("next").onclick=function(){if(state.week<WEEKS){state.week++;save();render();}};
-document.getElementById("changeKey").onclick=function(){getKey(true);pull().then(flush);};
-document.getElementById("resetWeek").onclick=function(){
+$("prev").onclick=function(){if(state.week>1){state.week--;save();render();}};
+$("next").onclick=function(){if(state.week<WEEKS){state.week++;save();render();}};
+$("resetWeek").onclick=function(){
   var btn=this;
   if(!window.__confirmReset){window.__confirmReset=true;btn.textContent="Tap again to clear Week "+state.week;
     setTimeout(function(){window.__confirmReset=false;btn.textContent="Clear this week";},4000);return;}
@@ -228,20 +637,22 @@ document.getElementById("resetWeek").onclick=function(){
   save();render();flush();
 };
 function openHow(e){
-  document.getElementById("mname").textContent=e[0];
-  var im=document.getElementById("mimg");im.src=e[2];im.alt="How to do "+e[0];
-  document.getElementById("modal").hidden=false;
+  $("mname").textContent=e[0];
+  var im=$("mimg");im.src=e[2];im.alt="How to do "+e[0];
+  $("modal").hidden=false;
 }
-function closeHow(){document.getElementById("modal").hidden=true;}
-document.getElementById("mclose").onclick=closeHow;
+function closeHow(){$("modal").hidden=true;}
+$("mclose").onclick=closeHow;
 document.addEventListener("keydown",function(ev){if(ev.key==="Escape")closeHow();});
 window.addEventListener("online",function(){flush().then(pull);});
 window.addEventListener("offline",setStatus);
 
+/* ---------- start ---------- */
+$("signupFields").innerHTML=fieldsHTML("s_");
+$("profFields").innerHTML=fieldsHTML("p_");
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(function(){});}
-load();render();
-getKey(false);
-flush().then(pull);
+boot();
+
 </script>
 </body>
 </html>
