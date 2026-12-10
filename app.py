@@ -42,6 +42,19 @@ def service_worker():
     return resp
 
 
+@app.get("/.well-known/assetlinks.json")
+def assetlinks():
+    """Lets the Android APK open this site full-screen (no browser address bar)."""
+    pkg = os.environ.get("ANDROID_PACKAGE", "")
+    fps = [f.strip() for f in os.environ.get("ANDROID_SHA256", "").split(",") if f.strip()]
+    if not pkg or not fps:
+        return {"error": "not configured"}, 404
+    return jsonify([{
+        "relation": ["delegate_permission/common.handle_all_urls"],
+        "target": {"namespace": "android_app", "package_name": pkg, "sha256_cert_fingerprints": fps},
+    }])
+
+
 @app.get("/health")
 def health():
     return {"ok": True}

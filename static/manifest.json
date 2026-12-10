@@ -1,6 +1,7 @@
 {
-  "name": "Home Workout Tracker",
-  "short_name": "Workout",
+  "id": "/",
+  "name": "SweatFitLog",
+  "short_name": "SweatFitLog",
   "description": "12-week home workout plan tracker",
   "start_url": "/",
   "scope": "/",
@@ -9,7 +10,17 @@
   "background_color": "#12161c",
   "theme_color": "#1f6feb",
   "icons": [
-    { "src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    {
+      "src": "/static/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
   ]
 }
