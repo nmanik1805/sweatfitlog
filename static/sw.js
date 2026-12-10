@@ -1,5 +1,5 @@
 // Service worker: caches the app shell so it opens offline. API calls always go to the network.
-const CACHE = "workout-tracker-v4";
+const CACHE = "workout-tracker-v5";
 const SHELL = [
   "/", "/static/manifest.json", "/static/icon-192.png", "/static/icon-512.png",
   "/static/exercises/mon-bodyweight-squats.webp",

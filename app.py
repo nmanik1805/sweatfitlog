@@ -36,8 +36,8 @@ ACTIVITY = {"sedentary", "light", "moderate", "active"}
 DIETS = {"non_veg", "eggetarian", "veg"}
 GOALS = {"lose_weight", "build_muscle", "stay_fit"}
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
-PID_RE = re.compile(r"^SFL[A-Z0-9]{6}$")
-PID_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O/1/I to avoid mix-ups
+PID_RE = re.compile(r"^SFL(\d{5}|[A-Z0-9]{6})$")  # new IDs: SFL + 5 digits. Older 6-character IDs still log in.
+CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # recovery codes: no 0/O/1/I to avoid mix-ups
 MAX_FAILS, LOCK_MINUTES = 5, 15
 MAX_WEEK, MAX_DAY, MAX_IDX = 52, 6, 19
 DUMMY_HASH = generate_password_hash("not-a-real-password")
@@ -84,11 +84,11 @@ def norm_mobile(v):
 
 
 def new_profile_id():
-    return "SFL" + "".join(secrets.choice(PID_ALPHABET) for _ in range(6))
+    return "SFL" + str(10000 + secrets.randbelow(90000))  # SFL10000 - SFL99999
 
 
 def new_recovery_code():
-    raw = "".join(secrets.choice(PID_ALPHABET) for _ in range(12))
+    raw = "".join(secrets.choice(CODE_ALPHABET) for _ in range(12))
     return "-".join(raw[i:i + 4] for i in range(0, 12, 4))
 
 
@@ -216,9 +216,17 @@ def public(u):
         "goal": u["goal"],
         "notes": u.get("notes", ""),
         "bmi": round(w / ((h / 100) ** 2), 1),
-        "weight_log": u.get("weight_log", [])[-10:],
+        "weight_log": u.get("weight_log", [])[-200:],
         "member_since": u["created"].date().isoformat(),
     }
+
+
+def merge_weight(log, iso_date, kg):
+    """Add or replace the entry for a date, keep the log sorted by date."""
+    log = [e for e in log if e["date"] != iso_date]
+    log.append({"date": iso_date, "kg": kg})
+    log.sort(key=lambda e: e["date"])
+    return log[-500:]
 
 
 def json_body():
@@ -351,7 +359,7 @@ def signup():
         "created": now,
         "updated": now,
     }
-    for _ in range(10):
+    for _ in range(30):  # retry if the random number is already taken
         doc["profile_id"] = new_profile_id()
         try:
             users.insert_one(doc)
@@ -475,15 +483,34 @@ def update_me():
         return {"errors": errors}, 400
     upd = dict(clean)
     upd["updated"] = utcnow()
-    log = list(u.get("weight_log", []))
-    today = date.today().isoformat()
     if clean["weight_kg"] != u["weight_kg"]:
-        if log and log[-1]["date"] == today:
-            log[-1]["kg"] = clean["weight_kg"]
-        else:
-            log.append({"date": today, "kg": clean["weight_kg"]})
-        upd["weight_log"] = log[-200:]
+        upd["weight_log"] = merge_weight(list(u.get("weight_log", [])), date.today().isoformat(), clean["weight_kg"])
     users.update_one({"_id": u["_id"]}, {"$set": upd})
+    return jsonify(public(users.find_one({"_id": u["_id"]})))
+
+
+@app.post("/api/weight")
+def log_weight():
+    """Dashboard: log a weight for a date (today by default). The latest entry becomes the current weight."""
+    u = current_user()
+    if not u:
+        return unauthorized()
+    data = json_body()
+    if data is None:
+        return {"error": "JSON body required"}, 400
+    kg = to_num(data.get("kg"), 30, 300)
+    if kg is None:
+        return {"errors": {"kg": "Weight must be 30-300 kg."}}, 400
+    try:
+        d = date.fromisoformat(str(data.get("date") or date.today().isoformat()))
+    except ValueError:
+        return {"errors": {"date": "Enter a valid date."}}, 400
+    if d > date.today() + timedelta(days=1):  # one day of slack for time zones
+        return {"errors": {"date": "The date cannot be in the future."}}, 400
+    if d < date.today() - timedelta(days=3650):
+        return {"errors": {"date": "Enter a valid date."}}, 400
+    log = merge_weight(list(u.get("weight_log", [])), d.isoformat(), kg)
+    users.update_one({"_id": u["_id"]}, {"$set": {"weight_log": log, "weight_kg": log[-1]["kg"], "updated": utcnow()}})
     return jsonify(public(users.find_one({"_id": u["_id"]})))
 
 

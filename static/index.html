@@ -86,10 +86,48 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 .kv{display:flex;justify-content:space-between;gap:10px;font-size:.85rem;padding:6px 0;border-top:1px solid var(--line)}
 .kv span{color:var(--muted)}.kv b{font-weight:600;word-break:break-all;text-align:right}
 .pid.small{font-size:1.25rem;letter-spacing:.08em;margin:8px 0}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.topbar[hidden]{display:none}
+.brand{font-size:1.3rem;font-weight:700}
+.menuwrap{position:relative}
+.avatar{width:42px;height:42px;border-radius:50%;border:2px solid var(--accent);background:var(--accent);color:#fff;font:inherit;font-weight:700;font-size:.95rem;cursor:pointer}
+.menu{position:absolute;right:0;top:50px;min-width:200px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:40;overflow:hidden}
+.menu[hidden]{display:none}
+.menuhead{padding:12px 14px;border-bottom:1px solid var(--line)}
+.menuhead b{display:block;font-size:.9rem}
+.menuhead span{font-size:.75rem;color:var(--muted)}
+.menuitem{display:block;width:100%;text-align:left;background:none;border:none;color:var(--text);font:inherit;padding:13px 14px;cursor:pointer}
+.menuitem+.menuitem{border-top:1px solid var(--line)}
+.menuitem:active,.menuitem:hover{background:var(--bg)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:.85rem;z-index:60;max-width:90%;text-align:center}
+.toast[hidden]{display:none}
+.gridl{stroke:var(--line);stroke-width:1}
+.barbg{fill:var(--track)}.barfill{fill:var(--ok)}.barcur{fill:var(--accent)}
+.axis{fill:var(--muted);font-size:9px}
+.wline{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.wdot{fill:var(--accent);stroke:var(--card);stroke-width:1.5}
+.goall{stroke:var(--ok);stroke-width:1.5;stroke-dasharray:5 4}
+.goalt{fill:var(--ok);font-size:9px;font-weight:600}
+.lastt{fill:var(--text);font-size:10px;font-weight:700}
+.drow{display:grid;grid-template-columns:34px 1fr 40px;align-items:center;gap:8px;margin:7px 0;font-size:.8rem}
+.drow .bar{margin-top:0}
+.drow b{text-align:right;font-weight:600}
 </style>
 </head>
 <body>
 <main>
+  <div class="topbar" id="topbar" hidden>
+    <div><div class="brand">SweatFitLog</div><div class="pct" id="uLine"></div></div>
+    <div class="menuwrap">
+      <button class="avatar" id="avatarBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Account menu"></button>
+      <div class="menu" id="menu" hidden>
+        <div class="menuhead"><b id="mName"></b><span id="mPid"></span></div>
+        <button class="menuitem" id="miProfile" type="button">Profile</button>
+        <button class="menuitem" id="miLogout" type="button">Log out</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ===== Login / Sign up ===== -->
   <div id="authView" hidden>
     <h1>SweatFitLog</h1>
@@ -113,7 +151,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 
       <form class="card" id="loginForm" novalidate>
         <label class="f" for="l_ident">Profile ID, mobile number or email</label>
-        <input id="l_ident" autocomplete="username" autocapitalize="off" placeholder="SFLXXXXXX, 98xxxxxx10 or you@mail.com">
+        <input id="l_ident" autocomplete="username" autocapitalize="off" placeholder="SFL12345, 98xxxxxx10 or you@mail.com">
         <label class="f" for="l_pass">Password</label>
         <input id="l_pass" type="password" autocomplete="current-password">
         <label class="chk"><input type="checkbox" id="l_show"> Show password</label>
@@ -167,38 +205,93 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 
   <!-- ===== Tracker ===== -->
   <div id="appView" hidden>
-    <div class="userbar">
-      <div><h1>SweatFitLog</h1><div class="pct" id="uLine"></div></div>
-      <button class="btn small secondary" id="openProfile" type="button">Profile</button>
+    <div class="tabs2">
+      <button class="tab sel" id="secWork" type="button">Workouts</button>
+      <button class="tab" id="secDash" type="button">Dashboard</button>
     </div>
-    <div class="sub">Tap an exercise when you finish it. Warm up 5 min before, stretch 5 min after.</div>
-    <div class="sync" id="sync">Starting...</div>
 
-    <div class="card">
-      <div class="weekrow">
-        <button id="prev" aria-label="Previous week">&#8592;</button>
-        <div class="weektitle"><b id="wtitle">Week 1</b><div class="pct" id="wpct"></div></div>
-        <button id="next" aria-label="Next week">&#8594;</button>
+    <div id="workSec">
+      <div class="sub">Tap an exercise when you finish it. Warm up 5 min before, stretch 5 min after.</div>
+      <div class="sync" id="sync">Starting...</div>
+
+      <div class="card">
+        <div class="weekrow">
+          <button id="prev" aria-label="Previous week">&#8592;</button>
+          <div class="weektitle"><b id="wtitle">Week 1</b><div class="pct" id="wpct"></div></div>
+          <button id="next" aria-label="Next week">&#8594;</button>
+        </div>
+        <div class="bar"><i id="wbar"></i></div>
       </div>
-      <div class="bar"><i id="wbar"></i></div>
+
+      <div class="tabs" id="tabs"></div>
+      <div id="day"></div>
+
+      <div class="card">
+        <div class="dayhead"><h2>All weeks</h2><span class="pct">Tap a week to open it</span></div>
+        <div class="weeks" id="weeks"></div>
+      </div>
+
+      <div class="foot">
+        <button class="link" id="resetWeek">Clear this week</button>
+      </div>
     </div>
 
-    <div class="tabs" id="tabs"></div>
-    <div id="day"></div>
+    <div id="dashSec" hidden>
+      <div class="card">
+        <h2>Workout progress</h2>
+        <div class="stat">
+          <div><b id="dOverall">0%</b><span>Plan done</span></div>
+          <div><b id="dDays">0/84</b><span>Days done</span></div>
+          <div><b id="dWeeks">0/12</b><span>Weeks done</span></div>
+        </div>
+        <div class="kv"><span>Selected week</span><b id="dThisWeek"></b></div>
+        <div class="kv"><span>Exercises completed</span><b id="dEx"></b></div>
+        <div class="kv"><span>Best week</span><b id="dBest"></b></div>
+      </div>
+      <div class="card">
+        <h2>Weekly completion</h2>
+        <div id="dWeekChart"></div>
+        <div class="hint">Bars are weeks 1-12. Blue is the week selected in Workouts.</div>
+      </div>
+      <div class="card">
+        <h2>Selected week by day</h2>
+        <div id="dDayBars"></div>
+      </div>
 
-    <div class="card">
-      <div class="dayhead"><h2>All weeks</h2><span class="pct">Tap a week to open it</span></div>
-      <div class="weeks" id="weeks"></div>
-    </div>
-
-    <div class="foot">
-      <button class="link" id="resetWeek">Clear this week</button>
+      <div class="card">
+        <h2>Weight tracking</h2>
+        <div class="stat">
+          <div><b id="wStart">-</b><span>Start kg</span></div>
+          <div><b id="wNow">-</b><span>Now kg</span></div>
+          <div><b id="wChange">-</b><span>Change kg</span></div>
+          <div><b id="wGoal">-</b><span>Goal kg</span></div>
+        </div>
+        <div id="wGoalWrap" hidden>
+          <div class="bar"><i id="wGoalBar"></i></div>
+          <div class="hint" id="wGoalText"></div>
+        </div>
+        <div id="wChart" style="margin-top:10px"></div>
+        <div class="kv"><span>BMI</span><b id="wBmi">-</b></div>
+      </div>
+      <div class="card">
+        <h2>Log your weight</h2>
+        <div class="row2">
+          <div><label class="f" for="lw_date">Date</label><input type="date" id="lw_date"></div>
+          <div><label class="f" for="lw_kg">Weight (kg)</label><input type="number" inputmode="decimal" step="0.1" id="lw_kg" placeholder="e.g. 80.5"></div>
+        </div>
+        <div class="err" id="lwMsg"></div>
+        <button class="btn" id="lwSave" type="button">Save weight</button>
+      </div>
+      <div class="card">
+        <h2>Recent weights</h2>
+        <div id="wRecent" class="hint"></div>
+      </div>
     </div>
   </div>
 
   <!-- ===== Profile ===== -->
   <div id="profileView" hidden>
-    <div class="userbar"><h1>Profile</h1><button class="btn small secondary" id="backApp" type="button">Back</button></div>
+    <div class="userbar"><button class="btn small secondary" id="backApp" type="button">&#8592; Back</button><h2 style="margin:0">Profile</h2><span style="width:70px"></span></div>
     <div class="card">
       <div class="pid" id="pPid"></div>
       <div class="hint" style="text-align:center">Your Profile ID</div>
@@ -242,9 +335,11 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
       <div class="err" id="rcMsg"></div>
       <button class="btn secondary" id="genRecovery" type="button">Generate new recovery code</button>
     </div>
-    <button class="btn secondary" id="logout" type="button" style="margin-bottom:24px">Log out</button>
+    <div style="height:24px"></div>
   </div>
 </main>
+
+<div class="toast" id="toast" hidden></div>
 
 <div class="modal" id="modal" hidden>
   <div class="mhead"><b id="mname"></b><button id="mclose">Close</button></div>
@@ -262,7 +357,7 @@ var DAYS=[
 {d:"Sun",f:"Rest",ex:[["Easy walk with the family","Any pace",""]]}
 ];
 var WEEKS=12, LASTKEY="sfl.last";
-var me=null, loggedIn=false, flushing=false;
+var me=null, loggedIn=false, flushing=false, section="work";
 var state={week:1,day:(new Date().getDay()+6)%7,done:{},pending:[]};
 function $(id){return document.getElementById(id);}
 
@@ -288,7 +383,19 @@ function api(method,path,body){
 }
 
 /* ---------- views ---------- */
+function toast(msg){var t=$("toast");t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(function(){t.hidden=true;},3500);}
+function initials(n){var p=String(n||"").trim().split(/\s+/),s=(p[0]||"").charAt(0)+(p.length>1?p[p.length-1].charAt(0):"");return (s||"?").toUpperCase();}
+function updateUserUI(){
+  $("uLine").textContent=me.profile_id;
+  $("avatarBtn").textContent=initials(me.name);
+  $("mName").textContent=me.name;$("mPid").textContent=me.profile_id;
+}
+function toggleMenu(open){
+  var m=$("menu"),o=(open===undefined)?m.hidden:open;
+  m.hidden=!o;$("avatarBtn").setAttribute("aria-expanded",o?"true":"false");
+}
 function showView(name){
+  toggleMenu(false);$("topbar").hidden=(name==="auth");
   ["auth","app","profile"].forEach(function(n){$(n+"View").hidden=(n!==name);});
   window.scrollTo(0,0);
 }
@@ -461,8 +568,8 @@ $("resetForm").onsubmit=function(ev){
 /* ---------- entering the app ---------- */
 function enter(p){
   me=p;loggedIn=true;cacheProfile();load();
-  $("uLine").textContent=me.name+" \u00B7 "+me.profile_id;
-  showView("app");render();
+  updateUserUI();
+  showView("app");showSection("work");
   flush().then(pull);
 }
 function boot(){
@@ -488,15 +595,18 @@ function renderProfile(){
     var a=document.createElement("span");a.textContent=r.date;var b=document.createElement("b");b.textContent=r.kg+" kg";
     d.appendChild(a);d.appendChild(b);box.appendChild(d);});
 }
-$("openProfile").onclick=function(){renderProfile();showView("profile");};
-$("backApp").onclick=function(){showView("app");render();};
+$("avatarBtn").onclick=function(ev){ev.stopPropagation();toggleMenu();};
+document.addEventListener("click",function(ev){if(!$("menu").hidden&&!$("menu").contains(ev.target))toggleMenu(false);});
+$("miProfile").onclick=function(){toggleMenu(false);renderProfile();showView("profile");};
+$("miLogout").onclick=function(){toggleMenu(false);doLogout();};
+$("backApp").onclick=function(){showView("app");if(section==="dash")renderDash();else render();};
 $("saveProfile").onclick=function(){
   clearErrors("p_");setMsg("profMsg","");
   var v=readProfile("p_"),errs=profileErrors(v);
   if(Object.keys(errs).length){showErrors("p_",errs,"profMsg");setMsg("profMsg","Please fix the highlighted fields.");return;}
   var btn=this;btn.disabled=true;
   api("PUT","/api/me",v).then(function(p){
-    me=p;cacheProfile();renderProfile();$("uLine").textContent=me.name+" \u00B7 "+me.profile_id;setMsg("profMsg","Saved.",true);
+    me=p;cacheProfile();updateUserUI();renderProfile();setMsg("profMsg","Saved.",true);
   }).catch(function(e){
     if(e.status===401){sessionExpired();return;}
     if(e.data&&e.data.errors){showErrors("p_",e.data.errors,"profMsg");setMsg("profMsg","Please fix the highlighted fields.");}
@@ -531,13 +641,12 @@ $("genRecovery").onclick=function(){
     else setMsg("rcMsg",e.status?e.message:"You are offline. Connect to the internet to generate a code.");
   }).then(function(){btn.disabled=false;});
 };
-$("logout").onclick=function(){
-  var btn=this;btn.disabled=true;
+function doLogout(){
   api("POST","/api/logout",{}).then(function(){
     try{localStorage.removeItem(LASTKEY);}catch(e){}
     me=null;showAuth();selectTab(true);
-  }).catch(function(){setMsg("profMsg","You need an internet connection to log out.");}).then(function(){btn.disabled=false;});
-};
+  }).catch(function(){toast("You need an internet connection to log out.");});
+}
 
 /* ---------- workout sync (MongoDB via the API) ---------- */
 function setStatus(){
@@ -561,7 +670,7 @@ function pull(){
     var done={};
     Object.keys(server).forEach(function(w){server[w].forEach(function(dk){done[w+"-"+dk]=true;});});
     state.pending.forEach(function(p){var key=p.w+"-"+p.d+"-"+p.i;if(p.v)done[key]=true;else delete done[key];});
-    state.done=done;save();render();
+    state.done=done;save();render();if(section==="dash")renderDash();
   }).catch(function(e){if(e&&e.status===401)sessionExpired();});
 }
 
@@ -643,9 +752,133 @@ function openHow(e){
 }
 function closeHow(){$("modal").hidden=true;}
 $("mclose").onclick=closeHow;
-document.addEventListener("keydown",function(ev){if(ev.key==="Escape")closeHow();});
+document.addEventListener("keydown",function(ev){if(ev.key==="Escape"){closeHow();toggleMenu(false);}});
 window.addEventListener("online",function(){flush().then(pull);});
 window.addEventListener("offline",setStatus);
+
+
+/* ---------- dashboard ---------- */
+var MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function fmtDate(iso){var p=String(iso).split("-");return (+p[2])+" "+MONTHS[+p[1]-1];}
+function todayLocal(){var d=new Date(),z=function(n){return (n<10?"0":"")+n;};return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate());}
+function r1(x){return Math.round(x*10)/10;}
+function showSection(s){
+  section=s;
+  $("workSec").hidden=(s!=="work");$("dashSec").hidden=(s!=="dash");
+  $("secWork").className="tab"+(s==="work"?" sel":"");$("secDash").className="tab"+(s==="dash"?" sel":"");
+  if(s==="dash")renderDash();else render();
+  window.scrollTo(0,0);
+}
+$("secWork").onclick=function(){showSection("work");};
+$("secDash").onclick=function(){showSection("dash");};
+
+function weekChartSVG(a,cur){
+  var W=320,H=130,pl=6,pb=18,pt=8,bw=(W-pl*2)/a.length,ch=H-pb-pt;
+  var s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Weekly completion chart">';
+  [0,50,100].forEach(function(v){var y=pt+ch-ch*v/100;s+='<line x1="'+pl+'" x2="'+(W-pl)+'" y1="'+y+'" y2="'+y+'" class="gridl"/>';});
+  a.forEach(function(p,i){
+    var h=ch*p/100,x=pl+i*bw+4,y=pt+ch-h,w=bw-8;
+    s+='<rect x="'+x+'" y="'+pt+'" width="'+w+'" height="'+ch+'" rx="3" class="barbg"/>';
+    if(p>0)s+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="3" class="'+(i+1===cur?"barcur":"barfill")+'"><title>Week '+(i+1)+': '+p+'%</title></rect>';
+    s+='<text x="'+(x+w/2)+'" y="'+(H-5)+'" text-anchor="middle" class="axis">'+(i+1)+'</text>';
+  });
+  return s+'</svg>';
+}
+
+function weightChartSVG(log,goal){
+  var W=320,H=170,pl=34,pr=14,pt=14,pb=26;
+  var pts=log.map(function(e){return {t:Date.parse(e.date+"T00:00:00Z"),kg:e.kg,date:e.date};});
+  var vals=pts.map(function(p){return p.kg;});if(goal!=null)vals.push(goal);
+  var lo=Math.min.apply(null,vals),hi=Math.max.apply(null,vals),pad=Math.max(1,(hi-lo)*0.15);
+  lo=Math.floor(lo-pad);hi=Math.ceil(hi+pad);
+  var t0=pts[0].t,t1=pts[pts.length-1].t;
+  function X(t){return t1===t0?pl+(W-pl-pr)/2:pl+(W-pl-pr)*(t-t0)/(t1-t0);}
+  function Y(v){return pt+(H-pt-pb)*(hi-v)/(hi-lo);}
+  var s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Weight over time chart">';
+  [lo,(lo+hi)/2,hi].forEach(function(v){
+    s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" class="gridl"/><text x="'+(pl-5)+'" y="'+(Y(v)+3)+'" text-anchor="end" class="axis">'+r1(v)+'</text>';
+  });
+  if(goal!=null){s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(goal)+'" y2="'+Y(goal)+'" class="goall"/><text x="'+(W-pr)+'" y="'+(Y(goal)-4)+'" text-anchor="end" class="goalt">Goal '+goal+'</text>';}
+  if(pts.length>1)s+='<polyline class="wline" points="'+pts.map(function(p){return X(p.t)+","+Y(p.kg);}).join(" ")+'"/>';
+  pts.forEach(function(p){s+='<circle cx="'+X(p.t)+'" cy="'+Y(p.kg)+'" r="3.5" class="wdot"><title>'+fmtDate(p.date)+': '+p.kg+' kg</title></circle>';});
+  var last=pts[pts.length-1];
+  s+='<text x="'+X(last.t)+'" y="'+(Y(last.kg)-8)+'" text-anchor="'+(pts.length>1?"end":"middle")+'" class="lastt">'+last.kg+'</text>';
+  s+='<text x="'+X(t0)+'" y="'+(H-8)+'" text-anchor="'+(pts.length>1?"start":"middle")+'" class="axis">'+fmtDate(pts[0].date)+'</text>';
+  if(pts.length>1)s+='<text x="'+X(t1)+'" y="'+(H-8)+'" text-anchor="end" class="axis">'+fmtDate(last.date)+'</text>';
+  return s+'</svg>';
+}
+
+function renderDash(){
+  if(!me)return;
+  var totalEx=0,doneEx=0,daysDone=0,weeksDone=0,best=0,bestW=0,wk=[];
+  for(var w=1;w<=WEEKS;w++){
+    var c=weekCount(w),pct=Math.round(c[0]/c[1]*100);
+    doneEx+=c[0];totalEx+=c[1];wk.push(pct);
+    if(pct===100)weeksDone++;
+    if(pct>best){best=pct;bestW=w;}
+    for(var d=0;d<7;d++){var dc=dayCount(w,d);if(dc[0]===dc[1])daysDone++;}
+  }
+  $("dOverall").textContent=Math.round(doneEx/totalEx*100)+"%";
+  $("dDays").textContent=daysDone+"/"+(WEEKS*7);
+  $("dWeeks").textContent=weeksDone+"/"+WEEKS;
+  $("dEx").textContent=doneEx+" of "+totalEx;
+  $("dBest").textContent=best?("Week "+bestW+" ("+best+"%)"):"-";
+  var cw=weekCount(state.week);
+  $("dThisWeek").textContent="Week "+state.week+": "+cw[0]+" of "+cw[1]+" ("+Math.round(cw[0]/cw[1]*100)+"%)";
+  $("dWeekChart").innerHTML=weekChartSVG(wk,state.week);
+
+  var box=$("dDayBars");box.innerHTML="";
+  DAYS.forEach(function(day,d){
+    var c=dayCount(state.week,d),row=document.createElement("div");row.className="drow";
+    row.innerHTML="<span></span><div class='bar'><i></i></div><b></b>";
+    row.children[0].textContent=day.d;
+    row.querySelector("i").style.width=Math.round(c[0]/c[1]*100)+"%";
+    row.children[2].textContent=c[0]+"/"+c[1];
+    box.appendChild(row);
+  });
+  renderWeightDash();
+}
+
+function renderWeightDash(){
+  var log=(me.weight_log||[]).slice(),goal=me.goal_weight_kg==null?null:me.goal_weight_kg;
+  var start=log.length?log[0].kg:me.weight_kg,now=me.weight_kg,chg=r1(now-start);
+  $("wStart").textContent=start;$("wNow").textContent=now;
+  $("wChange").textContent=(chg>0?"+":"")+chg;
+  $("wGoal").textContent=goal==null?"-":goal;
+  $("wBmi").textContent=me.bmi==null?"-":me.bmi;
+  var gw=$("wGoalWrap");
+  if(goal!=null&&goal!==start){
+    var pct=Math.max(0,Math.min(100,Math.round((now-start)/(goal-start)*100)));
+    gw.hidden=false;$("wGoalBar").style.width=pct+"%";
+    var left=r1(Math.abs(goal-now)),reached=(goal<start)?now<=goal:now>=goal;
+    $("wGoalText").textContent=reached?"Goal reached. Great work!":pct+"% of the way to your goal. "+left+" kg to go.";
+  }else gw.hidden=true;
+  $("wChart").innerHTML=log.length?weightChartSVG(log,goal):"";
+  var rec=$("wRecent");rec.innerHTML="";
+  if(!log.length){rec.textContent="No entries yet.";}
+  else{log.slice().reverse().slice(0,6).forEach(function(e,i,arr){
+    var row=document.createElement("div");row.className="kv";
+    var a=document.createElement("span");a.textContent=fmtDate(e.date)+", "+e.date.slice(0,4);
+    var b=document.createElement("b");b.textContent=e.kg+" kg";
+    row.appendChild(a);row.appendChild(b);rec.appendChild(row);
+  });}
+  var di=$("lw_date");di.max=todayLocal();if(!di.value)di.value=todayLocal();
+  $("lw_kg").placeholder="e.g. "+now;
+}
+$("lwSave").onclick=function(){
+  setMsg("lwMsg","");
+  var kg=numOrNull(val("lw_kg")),date=val("lw_date");
+  if(kg===null||kg<30||kg>300){setMsg("lwMsg","Weight must be 30-300 kg.");return;}
+  if(!date){setMsg("lwMsg","Pick a date.");return;}
+  var btn=this;btn.disabled=true;
+  api("POST","/api/weight",{kg:kg,date:date}).then(function(p){
+    me=p;cacheProfile();$("lw_kg").value="";$("lw_date").value=todayLocal();renderDash();setMsg("lwMsg","Saved.",true);
+  }).catch(function(e){
+    if(e.status===401){sessionExpired();return;}
+    if(e.data&&e.data.errors){setMsg("lwMsg",e.data.errors.kg||e.data.errors.date||e.message);}
+    else setMsg("lwMsg",e.status?e.message:"You are offline. Connect to the internet to save your weight.");
+  }).then(function(){btn.disabled=false;});
+};
 
 /* ---------- start ---------- */
 $("signupFields").innerHTML=fieldsHTML("s_");
