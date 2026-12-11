@@ -112,6 +112,19 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 .drow{display:grid;grid-template-columns:34px 1fr 40px;align-items:center;gap:8px;margin:7px 0;font-size:.8rem}
 .drow .bar{margin-top:0}
 .drow b{text-align:right;font-weight:600}
+.boot{text-align:center;padding:90px 16px;color:var(--muted)}
+.boot b{display:block;color:var(--text);font-size:1.05rem;margin-bottom:6px}
+.boot[hidden]{display:none}
+.donuts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.goalrow{display:flex;align-items:center;gap:12px;margin:8px 0}
+.legend{display:flex;flex-direction:column;gap:3px;font-size:.72rem;color:var(--muted);margin-top:2px;align-items:flex-start;padding-left:6px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.sw-ok{background:var(--ok)}.sw-part{background:#e8a33d}.sw-none{background:var(--track);border:1px solid var(--line)}.sw-acc{background:var(--accent)}
+.dn-bg{fill:none;stroke:var(--track);stroke-width:14}
+.dn{fill:none;stroke-width:14}
+.dn-ok{stroke:var(--ok)}.dn-part{stroke:#e8a33d}.dn-none{stroke:var(--track)}.dn-acc{stroke:var(--accent)}
+.dn-c{fill:var(--text);font-size:19px;font-weight:700}
+.dn-s{fill:var(--muted);font-size:8px}
 </style>
 </head>
 <body>
@@ -126,6 +139,11 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
         <button class="menuitem" id="miLogout" type="button">Log out</button>
       </div>
     </div>
+  </div>
+
+  <div id="bootView" class="boot">
+    <b>Loading SweatFitLog...</b>
+    <div class="hint">If the server was asleep, the first start can take up to a minute.</div>
   </div>
 
   <!-- ===== Login / Sign up ===== -->
@@ -244,6 +262,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
           <div><b id="dDays">0/84</b><span>Days done</span></div>
           <div><b id="dWeeks">0/12</b><span>Weeks done</span></div>
         </div>
+        <div class="donuts">
+          <div><div id="dDonutEx"></div><div class="legend" id="dLegEx"></div></div>
+          <div><div id="dDonutDays"></div><div class="legend" id="dLegDays"></div></div>
+        </div>
         <div class="kv"><span>Selected week</span><b id="dThisWeek"></b></div>
         <div class="kv"><span>Exercises completed</span><b id="dEx"></b></div>
         <div class="kv"><span>Best week</span><b id="dBest"></b></div>
@@ -266,9 +288,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
           <div><b id="wChange">-</b><span>Change kg</span></div>
           <div><b id="wGoal">-</b><span>Goal kg</span></div>
         </div>
-        <div id="wGoalWrap" hidden>
-          <div class="bar"><i id="wGoalBar"></i></div>
-          <div class="hint" id="wGoalText"></div>
+        <div id="wGoalWrap" class="goalrow" hidden>
+          <div id="wDonut" style="flex:0 0 110px;width:110px"></div>
+          <div class="hint" id="wGoalText" style="font-size:.85rem"></div>
         </div>
         <div id="wChart" style="margin-top:10px"></div>
         <div class="kv"><span>BMI</span><b id="wBmi">-</b></div>
@@ -371,18 +393,23 @@ function save(){try{localStorage.setItem(skey(),JSON.stringify({week:state.week,
 function cacheProfile(){try{localStorage.setItem(LASTKEY,JSON.stringify(me));}catch(e){}}
 
 /* ---------- API ---------- */
-function api(method,path,body){
-  var opt={method:method,credentials:"same-origin",headers:{}};
+var connected=true;
+function api(method,path,body,timeoutMs){
+  var opt={method:method,credentials:"same-origin",headers:{}},timer=null;
   if(body!==undefined){opt.headers["Content-Type"]="application/json";opt.body=JSON.stringify(body);}
+  if(window.AbortController){var ctrl=new AbortController();opt.signal=ctrl.signal;timer=setTimeout(function(){ctrl.abort();},timeoutMs||25000);}
   return fetch(path,opt).then(function(r){
+    clearTimeout(timer);connected=true;
     return r.json().catch(function(){return {};}).then(function(data){
       if(!r.ok){var e=new Error(data.error||("Request failed ("+r.status+")"));e.status=r.status;e.data=data;throw e;}
       return data;
     });
-  });
+  },function(err){clearTimeout(timer);connected=false;throw err;});
 }
 
 /* ---------- views ---------- */
+function pushNav(tag){try{history.pushState({o:tag},"");}catch(e){}}
+function backNav(tag){var had=!!(history.state&&history.state.o===tag);if(had)history.back();return had;}
 function toast(msg){var t=$("toast");t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(function(){t.hidden=true;},3500);}
 function initials(n){var p=String(n||"").trim().split(/\s+/),s=(p[0]||"").charAt(0)+(p.length>1?p[p.length-1].charAt(0):"");return (s||"?").toUpperCase();}
 function updateUserUI(){
@@ -395,7 +422,7 @@ function toggleMenu(open){
   m.hidden=!o;$("avatarBtn").setAttribute("aria-expanded",o?"true":"false");
 }
 function showView(name){
-  toggleMenu(false);$("topbar").hidden=(name==="auth");
+  toggleMenu(false);$("bootView").hidden=true;$("topbar").hidden=(name==="auth");
   ["auth","app","profile"].forEach(function(n){$(n+"View").hidden=(n!==name);});
   window.scrollTo(0,0);
 }
@@ -545,8 +572,8 @@ $("copyRecovery").onclick=function(){
 };
 
 /* ---------- forgot password ---------- */
-$("forgotLink").onclick=function(){$("loginForm").hidden=true;$("resetForm").hidden=false;setMsg("resetMsg","");$("r_ident").value=val("l_ident");};
-$("backLogin").onclick=function(){selectTab(true);};
+$("forgotLink").onclick=function(){pushNav("reset");$("loginForm").hidden=true;$("resetForm").hidden=false;setMsg("resetMsg","");$("r_ident").value=val("l_ident");};
+$("backLogin").onclick=function(){if(!backNav("reset"))selectTab(true);};
 $("resetForm").onsubmit=function(ev){
   ev.preventDefault();
   ["r_code","r_new","r_confirm"].forEach(function(id){setMsg("err-"+id,"");});setMsg("resetMsg","");
@@ -566,18 +593,29 @@ $("resetForm").onsubmit=function(ev){
 };
 
 /* ---------- entering the app ---------- */
-function enter(p){
+function enter(p,unverified){
   me=p;loggedIn=true;cacheProfile();load();
+  try{history.replaceState({o:"root"},"");}catch(e){}
   updateUserUI();
   showView("app");showSection("work");
-  flush().then(pull);
+  if(unverified){connected=false;setStatus();verifySession(0);}
+  else flush().then(pull);
+}
+function verifySession(tries){
+  api("GET","/api/me",undefined,30000).then(function(p){
+    me=p;cacheProfile();updateUserUI();flush().then(pull);
+  }).catch(function(e){
+    if(e.status===401){sessionExpired();return;}
+    setStatus();
+    if(tries<20)setTimeout(function(){if(loggedIn)verifySession(tries+1);},15000);
+  });
 }
 function boot(){
-  api("GET","/api/me").then(enter).catch(function(e){
+  api("GET","/api/me",undefined,6000).then(function(p){enter(p);}).catch(function(e){
     if(e.status===401){showAuth();return;}
     var cached=null;try{cached=JSON.parse(localStorage.getItem(LASTKEY)||"null");}catch(x){}
-    if(cached&&cached.profile_id){enter(cached);}   // offline: open with saved data
-    else showAuth("No internet connection. Please connect and try again.");
+    if(cached&&cached.profile_id){enter(cached,true);}   // server asleep or offline: open instantly with saved data
+    else showAuth("Could not reach the server. It may be waking up, so wait a few seconds and try again.");
   });
 }
 
@@ -597,9 +635,10 @@ function renderProfile(){
 }
 $("avatarBtn").onclick=function(ev){ev.stopPropagation();toggleMenu();};
 document.addEventListener("click",function(ev){if(!$("menu").hidden&&!$("menu").contains(ev.target))toggleMenu(false);});
-$("miProfile").onclick=function(){toggleMenu(false);renderProfile();showView("profile");};
+function leaveProfile(){showView("app");if(section==="dash")renderDash();else render();}
+$("miProfile").onclick=function(){toggleMenu(false);if(!$("profileView").hidden)return;renderProfile();showView("profile");pushNav("profile");};
 $("miLogout").onclick=function(){toggleMenu(false);doLogout();};
-$("backApp").onclick=function(){showView("app");if(section==="dash")renderDash();else render();};
+$("backApp").onclick=function(){if(!backNav("profile"))leaveProfile();};
 $("saveProfile").onclick=function(){
   clearErrors("p_");setMsg("profMsg","");
   var v=readProfile("p_"),errs=profileErrors(v);
@@ -650,8 +689,10 @@ function doLogout(){
 
 /* ---------- workout sync (MongoDB via the API) ---------- */
 function setStatus(){
-  var el=$("sync");
-  if(state.pending.length){el.textContent=(navigator.onLine?"Syncing ":"Offline, ")+state.pending.length+" change"+(state.pending.length>1?"s":"")+" pending";el.className="sync bad";}
+  var el=$("sync"),n=state.pending.length,txt=n?(" ("+n+" change"+(n>1?"s":"")+" pending)"):"";
+  if(!navigator.onLine){el.textContent="Offline"+txt;el.className="sync bad";}
+  else if(!connected){el.textContent="Connecting to the server"+txt+"...";el.className="sync bad";}
+  else if(n){el.textContent="Syncing "+n+" change"+(n>1?"s":"")+"...";el.className="sync bad";}
   else{el.textContent="Saved to cloud";el.className="sync";}
 }
 function flush(){
@@ -748,11 +789,18 @@ $("resetWeek").onclick=function(){
 function openHow(e){
   $("mname").textContent=e[0];
   var im=$("mimg");im.src=e[2];im.alt="How to do "+e[0];
-  $("modal").hidden=false;
+  $("modal").hidden=false;pushNav("modal");
 }
-function closeHow(){$("modal").hidden=true;}
+function hideHow(){$("modal").hidden=true;}
+function closeHow(){if(!backNav("modal"))hideHow();}
 $("mclose").onclick=closeHow;
 document.addEventListener("keydown",function(ev){if(ev.key==="Escape"){closeHow();toggleMenu(false);}});
+window.addEventListener("popstate",function(){
+  if(!$("modal").hidden){hideHow();return;}                                  // Back closes the image first
+  if(!loggedIn){if(!$("resetForm").hidden)selectTab(true);return;}
+  if(!$("profileView").hidden){leaveProfile();return;}                       // then Profile -> app
+  if(section==="dash"&&!$("appView").hidden){showSection("work");}           // then Dashboard -> Workouts
+});
 window.addEventListener("online",function(){flush().then(pull);});
 window.addEventListener("offline",setStatus);
 
@@ -769,8 +817,22 @@ function showSection(s){
   if(s==="dash")renderDash();else render();
   window.scrollTo(0,0);
 }
-$("secWork").onclick=function(){showSection("work");};
-$("secDash").onclick=function(){showSection("dash");};
+$("secWork").onclick=function(){if(section==="dash"){if(!backNav("dash"))showSection("work");}};
+$("secDash").onclick=function(){if(section!=="dash"){pushNav("dash");showSection("dash");}};
+
+function donutSVG(segs,center,sub){
+  var R=42,C=2*Math.PI*R,total=0,off=0;
+  segs.forEach(function(g){total+=g.v;});if(!total)total=1;
+  var s='<svg viewBox="0 0 120 120" width="100%" role="img" aria-label="'+sub+' '+center+'"><circle cx="60" cy="60" r="'+R+'" class="dn-bg"/>';
+  segs.forEach(function(g){
+    if(g.v<=0)return;
+    var len=C*g.v/total;
+    s+='<circle cx="60" cy="60" r="'+R+'" class="dn '+g.cls+'" stroke-dasharray="'+len+' '+(C-len)+'" stroke-dashoffset="'+(-off)+'" transform="rotate(-90 60 60)"><title>'+g.label+': '+g.v+'</title></circle>';
+    off+=len;
+  });
+  return s+'<text x="60" y="62" text-anchor="middle" class="dn-c">'+center+'</text><text x="60" y="77" text-anchor="middle" class="dn-s">'+sub+'</text></svg>';
+}
+function legendHTML(items){return items.map(function(i){return '<span><i class="'+i[0]+'"></i>'+i[1]+': '+i[2]+'</span>';}).join("");}
 
 function weekChartSVG(a,cur){
   var W=320,H=130,pl=6,pb=18,pt=8,bw=(W-pl*2)/a.length,ch=H-pb-pt;
@@ -810,15 +872,20 @@ function weightChartSVG(log,goal){
 
 function renderDash(){
   if(!me)return;
-  var totalEx=0,doneEx=0,daysDone=0,weeksDone=0,best=0,bestW=0,wk=[];
+  var totalEx=0,doneEx=0,daysDone=0,daysPart=0,weeksDone=0,best=0,bestW=0,wk=[];
   for(var w=1;w<=WEEKS;w++){
     var c=weekCount(w),pct=Math.round(c[0]/c[1]*100);
     doneEx+=c[0];totalEx+=c[1];wk.push(pct);
     if(pct===100)weeksDone++;
     if(pct>best){best=pct;bestW=w;}
-    for(var d=0;d<7;d++){var dc=dayCount(w,d);if(dc[0]===dc[1])daysDone++;}
+    for(var d=0;d<7;d++){var dc=dayCount(w,d);if(dc[0]===dc[1])daysDone++;else if(dc[0]>0)daysPart++;}
   }
-  $("dOverall").textContent=Math.round(doneEx/totalEx*100)+"%";
+  var pctEx=Math.round(doneEx/totalEx*100),totalDays=WEEKS*7,notStarted=totalDays-daysDone-daysPart;
+  $("dDonutEx").innerHTML=donutSVG([{v:doneEx,cls:"dn-ok",label:"Done"},{v:totalEx-doneEx,cls:"dn-none",label:"Left"}],pctEx+"%","exercises done");
+  $("dLegEx").innerHTML=legendHTML([["sw-ok","Done",doneEx],["sw-none","Left",totalEx-doneEx]]);
+  $("dDonutDays").innerHTML=donutSVG([{v:daysDone,cls:"dn-ok",label:"Complete"},{v:daysPart,cls:"dn-part",label:"In progress"},{v:notStarted,cls:"dn-none",label:"Not started"}],daysDone+"/"+totalDays,"days complete");
+  $("dLegDays").innerHTML=legendHTML([["sw-ok","Complete",daysDone],["sw-part","In progress",daysPart],["sw-none","Not started",notStarted]]);
+  $("dOverall").textContent=pctEx+"%";
   $("dDays").textContent=daysDone+"/"+(WEEKS*7);
   $("dWeeks").textContent=weeksDone+"/"+WEEKS;
   $("dEx").textContent=doneEx+" of "+totalEx;
@@ -849,7 +916,8 @@ function renderWeightDash(){
   var gw=$("wGoalWrap");
   if(goal!=null&&goal!==start){
     var pct=Math.max(0,Math.min(100,Math.round((now-start)/(goal-start)*100)));
-    gw.hidden=false;$("wGoalBar").style.width=pct+"%";
+    gw.hidden=false;
+    $("wDonut").innerHTML=donutSVG([{v:pct,cls:"dn-acc",label:"Progress"},{v:100-pct,cls:"dn-none",label:"Remaining"}],pct+"%","to goal");
     var left=r1(Math.abs(goal-now)),reached=(goal<start)?now<=goal:now>=goal;
     $("wGoalText").textContent=reached?"Goal reached. Great work!":pct+"% of the way to your goal. "+left+" kg to go.";
   }else gw.hidden=true;

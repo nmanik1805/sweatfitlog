@@ -1,5 +1,7 @@
-// Service worker: caches the app shell so it opens offline. API calls always go to the network.
-const CACHE = "workout-tracker-v5";
+// Service worker: the app opens instantly from the saved copy, even if the Render server is asleep.
+// For each file we try the network for up to 3 seconds; if it is slow or down we use the saved copy
+// and keep refreshing it in the background. API calls are never cached.
+const CACHE = "workout-tracker-v6";
 const SHELL = [
   "/", "/static/manifest.json", "/static/icon-192.png", "/static/icon-512.png",
   "/static/exercises/mon-bodyweight-squats.webp",
@@ -48,15 +50,24 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
-  // network first, fall back to cache when offline
-  e.respondWith(
-    fetch(req)
+  if (req.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/") || url.pathname === "/sw.js") return;
+
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const cached = await cache.match(req, { ignoreSearch: true });
+    const net = fetch(req)
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(req, copy));
-        return res;
+        if (res && res.ok) { cache.put(req, res.clone()); return res; }
+        return cached || res;               // server error page (for example while waking up): prefer the saved copy
       })
-      .catch(() => caches.match(req).then((r) => r || caches.match("/")))
-  );
+      .catch(() => cached || null);
+    e.waitUntil(net.catch(() => null));     // let the background refresh finish
+    if (cached) {
+      return Promise.race([net, new Promise((r) => setTimeout(() => r(cached), 3000))]);
+    }
+    const res = await net;
+    if (res) return res;
+    if (req.mode === "navigate") { const home = await cache.match("/"); if (home) return home; }
+    return Response.error();
+  })());
 });
