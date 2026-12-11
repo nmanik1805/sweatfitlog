@@ -1,7 +1,7 @@
 // Service worker: the app opens instantly from the saved copy, even if the Render server is asleep.
-// For each file we try the network for up to 3 seconds; if it is slow or down we use the saved copy
-// and keep refreshing it in the background. API calls are never cached.
-const CACHE = "workout-tracker-v6";
+// Files are served from the saved copy immediately and refreshed in the background
+// (a new version appears the next time the app is opened). API calls are never cached.
+const CACHE = "workout-tracker-v7";
 const SHELL = [
   "/", "/static/manifest.json", "/static/icon-192.png", "/static/icon-512.png",
   "/static/exercises/mon-bodyweight-squats.webp",
@@ -61,10 +61,8 @@ self.addEventListener("fetch", (e) => {
         return cached || res;               // server error page (for example while waking up): prefer the saved copy
       })
       .catch(() => cached || null);
-    e.waitUntil(net.catch(() => null));     // let the background refresh finish
-    if (cached) {
-      return Promise.race([net, new Promise((r) => setTimeout(() => r(cached), 3000))]);
-    }
+    e.waitUntil(net.catch(() => null));     // keep refreshing the saved copy in the background
+    if (cached) return cached;              // open instantly, never wait for a sleeping server
     const res = await net;
     if (res) return res;
     if (req.mode === "navigate") { const home = await cache.match("/"); if (home) return home; }

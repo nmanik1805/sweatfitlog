@@ -125,6 +125,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 .dn-ok{stroke:var(--ok)}.dn-part{stroke:#e8a33d}.dn-none{stroke:var(--track)}.dn-acc{stroke:var(--accent)}
 .dn-c{fill:var(--text);font-size:19px;font-weight:700}
 .dn-s{fill:var(--muted);font-size:8px}
+.confirm{background:rgba(0,0,0,.55);align-items:center;justify-content:center;padding:20px;z-index:70}
+.cbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;width:100%;max-width:360px}
 </style>
 </head>
 <body>
@@ -361,6 +363,18 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
   </div>
 </main>
 
+<div class="modal confirm" id="confirm" hidden>
+  <div class="cbox">
+    <h2>Log out?</h2>
+    <div class="hint" style="font-size:.85rem">Do you want to log out of SweatFitLog?</div>
+    <div class="row2" style="margin-top:14px">
+      <button class="btn secondary" id="cfStay" type="button" style="margin-top:0">Stay</button>
+      <button class="btn" id="cfLogout" type="button" style="margin-top:0">Log out</button>
+    </div>
+    <div class="hint" style="margin-top:10px">To leave without logging out, use your phone's Home button.</div>
+  </div>
+</div>
+
 <div class="toast" id="toast" hidden></div>
 
 <div class="modal" id="modal" hidden>
@@ -422,7 +436,7 @@ function toggleMenu(open){
   m.hidden=!o;$("avatarBtn").setAttribute("aria-expanded",o?"true":"false");
 }
 function showView(name){
-  toggleMenu(false);$("bootView").hidden=true;$("topbar").hidden=(name==="auth");
+  toggleMenu(false);$("confirm").hidden=true;$("bootView").hidden=true;$("topbar").hidden=(name==="auth");
   ["auth","app","profile"].forEach(function(n){$(n+"View").hidden=(n!==name);});
   window.scrollTo(0,0);
 }
@@ -596,6 +610,7 @@ $("resetForm").onsubmit=function(ev){
 function enter(p,unverified){
   me=p;loggedIn=true;cacheProfile();load();
   try{history.replaceState({o:"root"},"");}catch(e){}
+  pushNav("home");
   updateUserUI();
   showView("app");showSection("work");
   if(unverified){connected=false;setStatus();verifySession(0);}
@@ -611,11 +626,11 @@ function verifySession(tries){
   });
 }
 function boot(){
-  api("GET","/api/me",undefined,6000).then(function(p){enter(p);}).catch(function(e){
+  var cached=null;try{cached=JSON.parse(localStorage.getItem(LASTKEY)||"null");}catch(x){}
+  if(cached&&cached.profile_id){enter(cached,true);return;}   // open instantly; confirm the session in the background
+  api("GET","/api/me",undefined,8000).then(function(p){enter(p);}).catch(function(e){
     if(e.status===401){showAuth();return;}
-    var cached=null;try{cached=JSON.parse(localStorage.getItem(LASTKEY)||"null");}catch(x){}
-    if(cached&&cached.profile_id){enter(cached,true);}   // server asleep or offline: open instantly with saved data
-    else showAuth("Could not reach the server. It may be waking up, so wait a few seconds and try again.");
+    showAuth("Could not reach the server. It may be waking up, so wait a few seconds and try again.");
   });
 }
 
@@ -680,6 +695,10 @@ $("genRecovery").onclick=function(){
     else setMsg("rcMsg",e.status?e.message:"You are offline. Connect to the internet to generate a code.");
   }).then(function(){btn.disabled=false;});
 };
+function askLogout(){$("confirm").hidden=false;}
+function hideConfirm(){$("confirm").hidden=true;}
+$("cfStay").onclick=hideConfirm;
+$("cfLogout").onclick=function(){hideConfirm();doLogout();};
 function doLogout(){
   api("POST","/api/logout",{}).then(function(){
     try{localStorage.removeItem(LASTKEY);}catch(e){}
@@ -794,12 +813,16 @@ function openHow(e){
 function hideHow(){$("modal").hidden=true;}
 function closeHow(){if(!backNav("modal"))hideHow();}
 $("mclose").onclick=closeHow;
-document.addEventListener("keydown",function(ev){if(ev.key==="Escape"){closeHow();toggleMenu(false);}});
+document.addEventListener("keydown",function(ev){if(ev.key==="Escape"){hideConfirm();closeHow();toggleMenu(false);}});
 window.addEventListener("popstate",function(){
-  if(!$("modal").hidden){hideHow();return;}                                  // Back closes the image first
+  var atRoot=!!(history.state&&history.state.o==="root");
+  function rearm(){if(atRoot)pushNav("home");}
+  if(!$("confirm").hidden){hideConfirm();rearm();return;}                    // Back dismisses the log-out question
+  if(!$("modal").hidden){hideHow();rearm();return;}                          // Back closes the image
   if(!loggedIn){if(!$("resetForm").hidden)selectTab(true);return;}
-  if(!$("profileView").hidden){leaveProfile();return;}                       // then Profile -> app
-  if(section==="dash"&&!$("appView").hidden){showSection("work");}           // then Dashboard -> Workouts
+  if(!$("profileView").hidden){leaveProfile();rearm();return;}               // Profile -> app
+  if(section==="dash"&&!$("appView").hidden){showSection("work");rearm();return;}   // Dashboard -> Workouts
+  if(atRoot){pushNav("home");askLogout();}                                   // Home: ask before logging out
 });
 window.addEventListener("online",function(){flush().then(pull);});
 window.addEventListener("offline",setStatus);
