@@ -365,13 +365,13 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 
 <div class="modal confirm" id="confirm" hidden>
   <div class="cbox">
-    <h2>Log out?</h2>
-    <div class="hint" style="font-size:.85rem">Do you want to log out of SweatFitLog?</div>
+    <h2>Close the application?</h2>
+    <div class="hint" style="font-size:.85rem">Do you want to close SweatFitLog?</div>
     <div class="row2" style="margin-top:14px">
       <button class="btn secondary" id="cfStay" type="button" style="margin-top:0">Stay</button>
-      <button class="btn" id="cfLogout" type="button" style="margin-top:0">Log out</button>
+      <button class="btn" id="cfClose" type="button" style="margin-top:0">Close</button>
     </div>
-    <div class="hint" style="margin-top:10px">To leave without logging out, use your phone's Home button.</div>
+    <div class="hint" style="margin-top:10px">Tip: pressing Back again also closes the app.</div>
   </div>
 </div>
 
@@ -609,8 +609,7 @@ $("resetForm").onsubmit=function(ev){
 /* ---------- entering the app ---------- */
 function enter(p,unverified){
   me=p;loggedIn=true;cacheProfile();load();
-  try{history.replaceState({o:"root"},"");}catch(e){}
-  pushNav("home");
+  
   updateUserUI();
   showView("app");showSection("work");
   if(unverified){connected=false;setStatus();verifySession(0);}
@@ -695,10 +694,15 @@ $("genRecovery").onclick=function(){
     else setMsg("rcMsg",e.status?e.message:"You are offline. Connect to the internet to generate a code.");
   }).then(function(){btn.disabled=false;});
 };
-function askLogout(){$("confirm").hidden=false;}
+function askClose(){$("confirm").hidden=false;}
 function hideConfirm(){$("confirm").hidden=true;}
-$("cfStay").onclick=hideConfirm;
-$("cfLogout").onclick=function(){hideConfirm();doLogout();};
+$("cfStay").onclick=function(){hideConfirm();if(history.state&&history.state.o==="root")pushNav("home");};
+$("cfClose").onclick=function(){
+  hideConfirm();
+  try{window.close();}catch(e){}
+  // Android does not always let a web app close itself; if we are still here, Back closes it right away
+  setTimeout(function(){toast("Press the Back button to close the app.");},600);
+};
 function doLogout(){
   api("POST","/api/logout",{}).then(function(){
     try{localStorage.removeItem(LASTKEY);}catch(e){}
@@ -817,12 +821,16 @@ document.addEventListener("keydown",function(ev){if(ev.key==="Escape"){hideConfi
 window.addEventListener("popstate",function(){
   var atRoot=!!(history.state&&history.state.o==="root");
   function rearm(){if(atRoot)pushNav("home");}
-  if(!$("confirm").hidden){hideConfirm();rearm();return;}                    // Back dismisses the log-out question
+  if(!$("confirm").hidden){hideConfirm();rearm();return;}
   if(!$("modal").hidden){hideHow();rearm();return;}                          // Back closes the image
-  if(!loggedIn){if(!$("resetForm").hidden)selectTab(true);return;}
+  if(!loggedIn){
+    if(!$("resetForm").hidden){selectTab(true);rearm();return;}
+    if(atRoot)askClose();
+    return;
+  }
   if(!$("profileView").hidden){leaveProfile();rearm();return;}               // Profile -> app
   if(section==="dash"&&!$("appView").hidden){showSection("work");rearm();return;}   // Dashboard -> Workouts
-  if(atRoot){pushNav("home");askLogout();}                                   // Home: ask before logging out
+  if(atRoot)askClose();                                                      // Home: ask "Close the application?"
 });
 window.addEventListener("online",function(){flush().then(pull);});
 window.addEventListener("offline",setStatus);
@@ -972,6 +980,14 @@ $("lwSave").onclick=function(){
 };
 
 /* ---------- start ---------- */
+(function initHistory(){      // baseline [root, home] so the first Back press can be intercepted
+  try{
+    var s=history.state;
+    if(!s||!s.o){history.replaceState({o:"root"},"");history.pushState({o:"home"},"");}
+    else if(s.o==="root"){history.pushState({o:"home"},"");}
+    else if(s.o!=="home"){history.replaceState({o:"home"},"");}
+  }catch(e){}
+})();
 $("signupFields").innerHTML=fieldsHTML("s_");
 $("profFields").innerHTML=fieldsHTML("p_");
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(function(){});}
