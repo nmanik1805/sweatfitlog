@@ -33,6 +33,7 @@ app.config.update(
 client = MongoClient(MONGODB_URI, serverSelectionTimeoutMS=8000)
 db = client[DB_NAME]
 users = db["users"]
+sessions = db["exercise_sessions"]  # timed exercises: start, end and duration
 activity = db["activity"]  # one doc per user per calendar day with ticks: {_id: "<profile_id>:<date>", n: ticks}
 user_progress = db["user_progress"]  # one doc per user per week: {_id: "<profile_id>:<week>", done: {"d-i": true}}
 
@@ -60,6 +61,7 @@ def ensure_indexes():
     users.create_index("mobile", unique=True)
     user_progress.create_index("user")
     activity.create_index("user")
+    sessions.create_index("user")
     _indexes_ready = True
 
 
@@ -784,6 +786,90 @@ def add_measurement():
     return jsonify(public(users.find_one({"_id": u["_id"]})))
 
 
+# ---------------- timed exercises (Start / Stop) ----------------
+MIN_SESSION_SECONDS, MAX_SESSION_SECONDS = 5, 6 * 3600
+
+
+def parse_dt(v):
+    """ISO date-time (the phone sends UTC with a trailing Z) -> naive UTC datetime."""
+    try:
+        d = datetime.fromisoformat(str(v).strip().replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=timezone.utc)
+    return d.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def iso_z(d):
+    return d.replace(microsecond=0).isoformat() + "Z"
+
+
+def session_public(x):
+    return {"id": x["id"], "week": x["week"], "day": x["day"], "idx": x["idx"], "name": x["name"],
+            "start": iso_z(x["start"]), "end": iso_z(x["end"]), "seconds": x["seconds"], "date": x["date"]}
+
+
+@app.post("/api/sessions")
+def add_session():
+    u = current_user()
+    if not u:
+        return unauthorized()
+    data = json_body()
+    if data is None:
+        return {"error": "JSON body required"}, 400
+    sid = str(data.get("id") or "")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,40}", sid):
+        return {"error": "bad id"}, 400
+    try:
+        week, day, idx = int(data.get("week")), int(data.get("day")), int(data.get("idx"))
+    except (TypeError, ValueError):
+        return {"error": "bad exercise"}, 400
+    if not valid(week, day, idx):
+        return {"error": "bad exercise"}, 400
+    name = str(data.get("name") or "").strip()[:60]
+    if not name:
+        return {"error": "name required"}, 400
+    start, end, now = parse_dt(data.get("start")), parse_dt(data.get("end")), utcnow()
+    if not start or not end or end <= start:
+        return {"error": "End time must be after the start time."}, 400
+    secs = int((end - start).total_seconds())
+    if secs < MIN_SESSION_SECONDS:
+        return {"error": "That timing is too short to save."}, 400
+    if secs > MAX_SESSION_SECONDS:
+        return {"error": "An exercise cannot be longer than 6 hours."}, 400
+    if end > now + timedelta(minutes=5) or start < now - timedelta(days=15):
+        return {"error": "Those times are not valid."}, 400
+    pid = u["profile_id"]
+    if sessions.count_documents({"user": pid}) >= 3000:
+        return {"error": "Session limit reached."}, 400
+    doc = {"_id": f"{pid}:{sid}", "user": pid, "id": sid, "week": week, "day": day, "idx": idx, "name": name,
+           "start": start, "end": end, "seconds": secs, "date": activity_date(data.get("date")), "created": now}
+    try:
+        sessions.insert_one(doc)
+    except DuplicateKeyError:
+        return {"ok": True, "duplicate": True}  # the phone retried; it was already saved
+    return {"ok": True}, 201
+
+
+@app.get("/api/sessions")
+def list_sessions():
+    u = current_user()
+    if not u:
+        return unauthorized()
+    rows = sorted(sessions.find({"user": u["profile_id"]}), key=lambda x: x["start"], reverse=True)[:1000]
+    return jsonify({"sessions": [session_public(x) for x in rows]})
+
+
+@app.delete("/api/sessions/<sid>")
+def delete_session(sid):
+    u = current_user()
+    if not u:
+        return unauthorized()
+    sessions.delete_one({"_id": f"{u['profile_id']}:{sid}", "user": u["profile_id"]})
+    return {"ok": True}
+
+
 # ---------------- your data: export and delete ----------------
 def csv_safe(v):
     """Stop spreadsheet apps from treating text as a formula."""
@@ -814,6 +900,9 @@ def export_data():
     for a in sorted(activity.find({"user": pid}), key=lambda a: a["date"]):
         w.writerow(["workout_day", a["date"], "exercises_ticked", a.get("n", 0)])
     names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    for x in sorted(sessions.find({"user": pid}), key=lambda x: x["start"]):
+        w.writerow(["exercise_session", x["date"], f"week{x['week']}_{names[x['day']]}_exercise{x['idx'] + 1}_{csv_safe(x['name'])}",
+                    f"start={iso_z(x['start'])}|end={iso_z(x['end'])}|seconds={x['seconds']}"])
     for doc in sorted(user_progress.find({"user": pid}), key=lambda d: d["week"]):
         for key in sorted(doc.get("done", {})):
             day, idx = key.split("-")
@@ -839,6 +928,7 @@ def delete_account():
     pid = u["profile_id"]
     user_progress.delete_many({"user": pid})
     activity.delete_many({"user": pid})
+    sessions.delete_many({"user": pid})
     users.delete_one({"_id": u["_id"]})
     session.clear()
     return {"ok": True}

@@ -149,6 +149,19 @@ a.btn{text-align:center;text-decoration:none}
 .legend.row{flex-direction:row;flex-wrap:wrap;gap:4px 14px;padding-left:0}
 .avgline{fill:none;stroke:#e8a33d;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
 .wline.thin{stroke-width:1.5;opacity:.7}
+.item{flex-wrap:wrap}
+.trow{flex:0 0 100%;display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);font-size:.78rem;color:var(--muted)}
+.tbtn{flex:0 0 auto;background:var(--accent);color:#fff;border:none;border-radius:99px;padding:7px 18px;font:inherit;font-weight:700;font-size:.8rem;cursor:pointer}
+.tbtn.stop{background:#d1453b}
+.tinfo{flex:1;min-width:0}
+.runbar{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));background:var(--card);border:2px solid var(--accent);border-radius:14px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;z-index:45;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.runtext b{display:block;font-size:.8rem;color:var(--muted);font-weight:600}
+.runtext span{font-size:1.5rem;font-weight:800;letter-spacing:.04em}
+.runbtns{display:flex;flex-direction:column;align-items:center;gap:2px}
+.runbtns .btn{width:auto;margin:0;padding:10px 26px}
+.srow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:.8rem}
+.srow b{display:block;font-size:.85rem}
+.srow span{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -267,6 +280,7 @@ a.btn{text-align:center;text-decoration:none}
         </div>
         <div class="bar"><i id="wbar"></i></div>
       </div>
+
       <div class="card" id="timerCard">
         <div class="dayhead"><h2>Rest timer</h2><span class="pct" id="rtState">Ready</span></div>
         <div class="rtface" id="rtFace">00:00</div>
@@ -303,6 +317,7 @@ a.btn{text-align:center;text-decoration:none}
         </div>
         <div class="hint" id="twMsg"></div>
         <div class="kv"><span>Weight, last 7 days</span><b id="twWeight">-</b></div>
+        <div class="kv"><span>Active time this week</span><b id="twTime">-</b></div>
         <button class="btn secondary" id="shareBtn" type="button">Share my progress</button>
         <label class="chk"><input type="checkbox" id="shareWeight"> Include my weight change on the picture</label>
       </div>
@@ -341,6 +356,19 @@ a.btn{text-align:center;text-decoration:none}
       <div class="card">
         <h2>Selected week by day</h2>
         <div id="dDayBars"></div>
+      </div>
+
+      <div class="card">
+        <div class="dayhead"><h2>Active time</h2><span class="pct" id="atRange"></span></div>
+        <div class="stat">
+          <div><b id="atTotal">-</b><span>This week</span></div>
+          <div><b id="atWalk">-</b><span>Walking</span></div>
+          <div><b id="atCount">-</b><span>Timed</span></div>
+        </div>
+        <div id="atBars"></div>
+        <div class="hint" id="atEmpty"></div>
+        <h2 style="margin-top:14px">Recent timed exercises</h2>
+        <div id="atList"></div>
       </div>
 
       <div class="card">
@@ -520,13 +548,21 @@ a.btn{text-align:center;text-decoration:none}
   <div class="mbody" style="text-align:left">
     <!-- PLACEHOLDER: replace the support email below. This text is a starting point, not legal advice: have it reviewed before inviting the public (India's DPDP Act applies to personal data). -->
     <div class="hint" style="font-size:.85rem;line-height:1.55">
-      <p><b>What we store.</b> Your name, email, mobile number, date of birth, gender, height, weight, goal, diet and activity level. Your workout ticks and workout days, your weight and body measurements, and the date you last opened the app.</p>
+      <p><b>What we store.</b> Your name, email, mobile number, date of birth, gender, height, weight, goal, diet and activity level. Your workout ticks and workout days, the start and end times of exercises you time, your weight and body measurements, and the date you last opened the app.</p>
       <p><b>Why.</b> To run your account, show your progress and keep your streak. We do not sell your data or use it for advertising.</p>
       <p><b>Where.</b> In the database used by this app. Passwords are stored as hashes, never as plain text. The app does not collect photos.</p>
       <p><b>Your choices.</b> You can download your data (CSV) or delete your account and all of its data at any time in Profile.</p>
       <p><b>Not medical advice.</b> SweatFitLog is a general fitness tracker. Talk to a doctor before starting an exercise or weight loss plan, especially if you have a health condition.</p>
       <p><b>Contact.</b> [PLACEHOLDER: your support email address]</p>
     </div>
+  </div>
+</div>
+
+<div class="runbar" id="runBar" hidden>
+  <div class="runtext"><b id="runName"></b><span id="runClock">00:00</span></div>
+  <div class="runbtns">
+    <button class="btn danger" id="runStop" type="button">Stop</button>
+    <button class="link" id="runCancel" type="button">Discard</button>
   </div>
 </div>
 
@@ -539,13 +575,13 @@ a.btn{text-align:center;text-decoration:none}
 
 <script>
 var DAYS=[
-{d:"Mon",f:"Lower body + core",ex:[["Bodyweight squats","3 x 15","/static/exercises/mon-bodyweight-squats.webp"],["Reverse lunges","3 x 10 per leg","/static/exercises/mon-reverse-lunges.webp"],["Glute bridges","3 x 15","/static/exercises/mon-glute-bridges.webp"],["Plank","3 x 30-45 sec","/static/exercises/mon-plank.webp"],["Lying leg raises","3 x 12","/static/exercises/mon-lying-leg-raises.webp"]]},
-{d:"Tue",f:"Cardio + thigh finisher",ex:[["Brisk walk or jog (incline if possible)","30 min","/static/exercises/tue-brisk-walk.webp"],["Reverse lunges","2 x 12 per leg","/static/exercises/tue-reverse-lunges.webp"],["Squat pulses","2 x 20","/static/exercises/tue-squat-pulses.webp"],["Side lunges","2 x 10 per side","/static/exercises/tue-side-lunges.webp"]]},
-{d:"Wed",f:"Upper body",ex:[["Push-ups (knees if needed)","3 x 10-15","/static/exercises/wed-push-ups.webp"],["Pike push-ups","3 x 8-10","/static/exercises/wed-pike-push-ups.webp"],["Table or backpack rows","3 x 12","/static/exercises/wed-table-or-backpack-rows.webp"],["Chair dips","3 x 10-12","/static/exercises/wed-chair-dips.webp"],["Superman hold","3 x 20-30 sec","/static/exercises/wed-superman-hold.webp"],["Dead bug","3 x 10 per side","/static/exercises/wed-dead-bug.webp"]]},
-{d:"Thu",f:"Active rest",ex:[["Steps","8,000-10,000","/static/exercises/thu-steps.webp"],["Light stretching","10 min","/static/exercises/thu-light-stretching.webp"]]},
-{d:"Fri",f:"Thigh + glute focus",ex:[["Bulgarian split squats","3 x 8-10 per leg","/static/exercises/fri-bulgarian-split-squats.webp"],["Step-ups on a sturdy chair","3 x 10-12 per leg","/static/exercises/fri-step-ups.webp"],["Sumo squats (loaded backpack)","3 x 15","/static/exercises/fri-sumo-squats.webp"],["Single-leg glute bridges","3 x 10-12 per leg","/static/exercises/fri-single-leg-glute-bridges.webp"],["Wall sit","3 x 30-45 sec","/static/exercises/fri-wall-sit.webp"],["Standing calf raises","3 x 20","/static/exercises/fri-standing-calf-raises.webp"]]},
-{d:"Sat",f:"Leg-focused HIIT",ex:[["Jumping jacks","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-jumping-jacks.webp"],["Squat jumps","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-squat-jumps.webp"],["High knees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-high-knees.webp"],["Mountain climbers","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-mountain-climbers.webp"],["Skater hops","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-skater-hops.webp"],["Step-back burpees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-step-back-burpees.webp"]]},
-{d:"Sun",f:"Rest",ex:[["Easy walk with the family","Any pace",""]]}
+{d:"Mon",f:"Lower body + core",ex:[["Bodyweight squats","3 x 15","/static/exercises/mon-bodyweight-squats.webp"],["Reverse lunges","3 x 10 per leg","/static/exercises/mon-reverse-lunges.webp"],["Glute bridges","3 x 15","/static/exercises/mon-glute-bridges.webp"],["Plank","3 x 30-45 sec","/static/exercises/mon-plank.webp"],["Lying leg raises","3 x 12","/static/exercises/mon-lying-leg-raises.webp"],["Walking","20-30 min",""]]},
+{d:"Tue",f:"Cardio + thigh finisher",ex:[["Brisk walk or jog (incline if possible)","30 min","/static/exercises/tue-brisk-walk.webp"],["Reverse lunges","2 x 12 per leg","/static/exercises/tue-reverse-lunges.webp"],["Squat pulses","2 x 20","/static/exercises/tue-squat-pulses.webp"],["Side lunges","2 x 10 per side","/static/exercises/tue-side-lunges.webp"],["Walking","20-30 min",""]]},
+{d:"Wed",f:"Upper body",ex:[["Push-ups (knees if needed)","3 x 10-15","/static/exercises/wed-push-ups.webp"],["Pike push-ups","3 x 8-10","/static/exercises/wed-pike-push-ups.webp"],["Table or backpack rows","3 x 12","/static/exercises/wed-table-or-backpack-rows.webp"],["Chair dips","3 x 10-12","/static/exercises/wed-chair-dips.webp"],["Superman hold","3 x 20-30 sec","/static/exercises/wed-superman-hold.webp"],["Dead bug","3 x 10 per side","/static/exercises/wed-dead-bug.webp"],["Walking","20-30 min",""]]},
+{d:"Thu",f:"Active rest",ex:[["Steps","8,000-10,000","/static/exercises/thu-steps.webp"],["Light stretching","10 min","/static/exercises/thu-light-stretching.webp"],["Walking","20-30 min",""]]},
+{d:"Fri",f:"Thigh + glute focus",ex:[["Bulgarian split squats","3 x 8-10 per leg","/static/exercises/fri-bulgarian-split-squats.webp"],["Step-ups on a sturdy chair","3 x 10-12 per leg","/static/exercises/fri-step-ups.webp"],["Sumo squats (loaded backpack)","3 x 15","/static/exercises/fri-sumo-squats.webp"],["Single-leg glute bridges","3 x 10-12 per leg","/static/exercises/fri-single-leg-glute-bridges.webp"],["Wall sit","3 x 30-45 sec","/static/exercises/fri-wall-sit.webp"],["Standing calf raises","3 x 20","/static/exercises/fri-standing-calf-raises.webp"],["Walking","20-30 min",""]]},
+{d:"Sat",f:"Leg-focused HIIT",ex:[["Jumping jacks","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-jumping-jacks.webp"],["Squat jumps","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-squat-jumps.webp"],["High knees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-high-knees.webp"],["Mountain climbers","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-mountain-climbers.webp"],["Skater hops","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-skater-hops.webp"],["Step-back burpees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-step-back-burpees.webp"],["Walking","20-30 min",""]]},
+{d:"Sun",f:"Rest",ex:[["Easy walk with the family","Any pace",""],["Walking","20-30 min",""]]}
 ];
 var WEEKS=12, LASTKEY="sfl.last";
 var me=null, loggedIn=false, flushing=false, section="work", stats=null, mSel="waist", statsTimer=null;
@@ -596,7 +632,7 @@ function showView(name){
   window.scrollTo(0,0);
 }
 function showAuth(msg){
-  loggedIn=false;
+  loggedIn=false;updateRunUI();
   $("welcomeBox").hidden=true;$("authForms").hidden=false;
   $("loginMsg").textContent=msg||"";
   showView("auth");
@@ -764,10 +800,10 @@ $("resetForm").onsubmit=function(ev){
 
 /* ---------- entering the app ---------- */
 function enter(p,unverified){
-  me=p;loggedIn=true;cacheProfile();load();
+  me=p;loggedIn=true;cacheProfile();load();loadRun();loadSess();
   stats=null;try{stats=JSON.parse(localStorage.getItem(skey()+".stats")||"null");}catch(e){}
   updateUserUI();
-  showView("app");showSection("work");
+  showView("app");showSection("work");updateRunUI();
   maybeOnboard();
   if(unverified){connected=false;setStatus();verifySession(0);}
   else flush().then(pull).then(loadStats);
@@ -875,7 +911,8 @@ function setStatus(){
   else if(n){el.textContent="Syncing "+n+" change"+(n>1?"s":"")+"...";el.className="sync bad";}
   else{el.textContent="Saved to cloud";el.className="sync";}
 }
-function flush(){
+function flush(){return flushProgress().then(flushSessions);}
+function flushProgress(){
   if(!loggedIn||flushing||!navigator.onLine||!state.pending.length){setStatus();return Promise.resolve();}
   flushing=true;
   function next(){
@@ -891,7 +928,7 @@ function pull(){
     var done={};
     Object.keys(server).forEach(function(w){server[w].forEach(function(dk){done[w+"-"+dk]=true;});});
     state.pending.forEach(function(p){var key=p.w+"-"+p.d+"-"+p.i;if(p.v)done[key]=true;else delete done[key];});
-    state.done=done;save();render();if(section==="dash")renderDash();
+    state.done=done;save();render();if(section==="dash")renderDash();pullSess();
   }).catch(function(e){if(e&&e.status===401)sessionExpired();});
 }
 
@@ -944,6 +981,7 @@ function render(){
     main.onclick=function(){setDone(w,d,i,!state.done[k(w,d,i)]);save();render();setStatus();flush().then(scheduleStats);};
     b.appendChild(main);
     if(e[2]){var h=document.createElement("button");h.className="how";h.textContent="How to";h.onclick=function(){openHow(e);};b.appendChild(h);}
+    b.appendChild(buildTRow(w,d,i,e));
     box.appendChild(b);
   });
 
@@ -1199,7 +1237,7 @@ function renderDash(){
     row.children[2].textContent=c[0]+"/"+c[1];
     box.appendChild(row);
   });
-  renderThisWeek();renderGoals();renderWeightDash();renderMeasures();renderBests();
+  renderThisWeek();renderGoals();renderWeightDash();renderMeasures();renderBests();renderActive();
 }
 
 function renderWeightDash(){
@@ -1423,8 +1461,8 @@ $("delAccount").onclick=function(){
   var btn=this;btn.disabled=true;
   api("DELETE","/api/me",{password:pw}).then(function(){
     var pid=me.profile_id;
-    try{["sfl.v3."+pid,"sfl.v3."+pid+".stats","sfl.ob."+pid,LASTKEY].forEach(function(x){localStorage.removeItem(x);});}catch(e){}
-    me=null;stats=null;$("del_pass").value="";$("del_ok").checked=false;
+    try{["sfl.v3."+pid,"sfl.v3."+pid+".stats","sfl.v3."+pid+".run","sfl.v3."+pid+".sess","sfl.ob."+pid,LASTKEY].forEach(function(x){localStorage.removeItem(x);});}catch(e){}
+    me=null;stats=null;run=null;$("del_pass").value="";$("del_ok").checked=false;
     showAuth("Your account and all its data were deleted.");selectTab(true);
   }).catch(function(e){
     if(e.status===401){sessionExpired();return;}
@@ -1432,6 +1470,154 @@ $("delAccount").onclick=function(){
     else setMsg("delMsg",e.status?e.message:"You are offline. Connect to the internet to delete your account.");
   }).then(function(){btn.disabled=false;});
 };
+
+/* ---------- timed exercises (Start / Stop) ---------- */
+var run=null, sess={list:[],queue:[]}, sessIdx={}, flushingS=false;
+function runKey(){return skey()+".run";}
+function sessKey(){return skey()+".sess";}
+function loadRun(){run=null;try{run=JSON.parse(localStorage.getItem(runKey())||"null");}catch(e){}if(!run||!(run.startMs>0))run=null;}
+function saveRun(){try{if(run)localStorage.setItem(runKey(),JSON.stringify(run));else localStorage.removeItem(runKey());}catch(e){}}
+function loadSess(){sess={list:[],queue:[]};try{var s=JSON.parse(localStorage.getItem(sessKey())||"null");if(s&&s.list&&s.queue)sess=s;}catch(e){}indexSess();}
+function saveSess(){try{localStorage.setItem(sessKey(),JSON.stringify(sess));}catch(e){}}
+function sortSess(){sess.list.sort(function(a,b){return a.start<b.start?1:(a.start>b.start?-1:0);});}
+function indexSess(){
+  sessIdx={};
+  sess.list.forEach(function(s){
+    var key=s.week+"-"+s.day+"-"+s.idx,x=sessIdx[key];
+    if(!x)x=sessIdx[key]={total:0,n:0,last:null};
+    x.total+=s.seconds;x.n++;if(!x.last||s.start>x.last.start)x.last=s;
+  });
+}
+function newId(){
+  var a="";
+  try{var u=new Uint8Array(8);(window.crypto||window.msCrypto).getRandomValues(u);for(var i=0;i<u.length;i++)a+=(u[i]<16?"0":"")+u[i].toString(16);return a;}catch(e){}
+  for(var j=0;j<16;j++)a+=Math.floor(Math.random()*16).toString(16);return a;
+}
+function fmtTime(x){try{return new Date(x).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});}catch(e){return "";}}
+function fmtDur(s){s=Math.round(s);var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;if(h)return h+"h "+z2(m)+"m";if(m)return m+"m "+z2(x)+"s";return x+"s";}
+function fmtStopwatch(s){var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+":"+z2(m):z2(m))+":"+z2(x);}
+function refreshView(){if(section==="work")render();else if(section==="dash")renderDash();}
+
+function buildTRow(w,d,i,e){
+  var row=document.createElement("div");row.className="trow";
+  var btn=document.createElement("button");btn.type="button";
+  var info=document.createElement("span");info.className="tinfo";
+  if(run&&run.w===w&&run.d===d&&run.i===i){
+    btn.className="tbtn stop";btn.textContent="Stop";btn.onclick=function(){stopExercise();};
+    info.className="tinfo runclock";
+    info.textContent="Started "+fmtTime(run.startMs)+" \u00B7 running "+fmtDur((Date.now()-run.startMs)/1000);
+  }else{
+    btn.className="tbtn";btn.textContent="Start";btn.onclick=function(){startExercise(w,d,i,e[0]);};
+    var s=sessIdx[k(w,d,i)];
+    info.textContent=s?"Last "+fmtTime(s.last.start)+" - "+fmtTime(s.last.end)+" \u00B7 "+fmtDur(s.last.seconds)+(s.n>1?" \u00B7 "+s.n+" sessions, total "+fmtDur(s.total):""):"Not timed yet";
+  }
+  row.appendChild(btn);row.appendChild(info);return row;
+}
+function startExercise(w,d,i,name){
+  if(run)stopExercise();                                     // starting another exercise saves the one that was running
+  run={w:w,d:d,i:i,name:name,startMs:Date.now(),date:todayLocal()};
+  saveRun();updateRunUI();refreshView();
+}
+function stopExercise(){
+  if(!run)return;
+  var r=run,endMs=Date.now(),secs=Math.round((endMs-r.startMs)/1000);
+  run=null;saveRun();
+  if(secs<5){toast("That was too short to save, so the timing was discarded.");}
+  else if(secs>21600){toast("That timer ran for more than 6 hours, so it was not saved.");}
+  else{
+    var s={id:newId(),week:r.w,day:r.d,idx:r.i,name:r.name,start:new Date(r.startMs).toISOString(),end:new Date(endMs).toISOString(),seconds:secs,date:r.date};
+    sess.list.push(s);sortSess();sess.queue.push(s);saveSess();indexSess();
+    if(!state.done[k(r.w,r.d,r.i)]){setDone(r.w,r.d,r.i,true);save();}   // finishing a timed exercise also ticks it
+    toast(r.name+": "+fmtDur(secs)+" saved");
+    flush().then(scheduleStats);
+  }
+  updateRunUI();refreshView();setStatus();
+}
+function cancelExercise(){if(!run)return;run=null;saveRun();updateRunUI();refreshView();toast("Timer discarded.");}
+function updateRunUI(){
+  var bar=$("runBar");
+  if(!run||!loggedIn){bar.hidden=true;document.body.style.paddingBottom="";return;}
+  bar.hidden=false;document.body.style.paddingBottom="84px";
+  $("runName").textContent=run.name+" (Week "+run.w+", "+DAYS[run.d].d+")";
+  tickRun();
+}
+function tickRun(){
+  if(!run)return;
+  var el=Math.max(0,Math.round((Date.now()-run.startMs)/1000));
+  $("runClock").textContent=fmtStopwatch(el);
+  Array.prototype.forEach.call(document.querySelectorAll(".runclock"),function(n){n.textContent="Started "+fmtTime(run.startMs)+" \u00B7 running "+fmtDur(el);});
+}
+
+/* sync of timed exercises */
+function flushSessions(){
+  if(!loggedIn||flushingS||!navigator.onLine||!sess.queue.length)return Promise.resolve();
+  flushingS=true;
+  function next(){
+    if(!sess.queue.length){flushingS=false;saveSess();return Promise.resolve();}
+    var q=sess.queue[0];
+    return api("POST","/api/sessions",q).then(function(){sess.queue.shift();saveSess();return next();},function(e){
+      if(e&&e.status===400){sess.queue.shift();saveSess();return next();}   // the server refused it (for example too old), so stop retrying
+      throw e;
+    });
+  }
+  return next().catch(function(e){flushingS=false;if(e&&e.status===401)sessionExpired();});
+}
+function pullSess(){
+  if(!loggedIn||!navigator.onLine)return Promise.resolve();
+  return api("GET","/api/sessions").then(function(res){
+    var list=res.sessions||[],ids={};
+    list.forEach(function(s){ids[s.id]=true;});
+    sess.queue.forEach(function(q){if(!ids[q.id])list.push(q);});
+    sess.list=list;sortSess();saveSess();indexSess();refreshView();
+  }).catch(function(e){if(e&&e.status===401)sessionExpired();});
+}
+function deleteSession(id){
+  api("DELETE","/api/sessions/"+id).then(function(){
+    sess.list=sess.list.filter(function(s){return s.id!==id;});sess.queue=sess.queue.filter(function(s){return s.id!==id;});
+    saveSess();indexSess();refreshView();
+  }).catch(function(e){if(e&&e.status===401){sessionExpired();return;}toast(e.status?e.message:"You are offline. Connect to the internet to delete.");});
+}
+
+/* dashboard: active time */
+function renderActive(){
+  var ws=addDays(todayLocal(),-((new Date().getDay()+6)%7)),we=addDays(ws,6);
+  $("atRange").textContent=fmtDate(ws)+" - "+fmtDate(we);
+  var per=[0,0,0,0,0,0,0],total=0,walk=0,n=0;
+  sess.list.forEach(function(s){
+    if(s.date<ws||s.date>we)return;
+    var di=Math.round((Date.parse(s.date+"T00:00:00Z")-Date.parse(ws+"T00:00:00Z"))/86400000);
+    if(di<0||di>6)return;
+    per[di]+=s.seconds;total+=s.seconds;n++;
+    if(/walk/i.test(s.name))walk+=s.seconds;
+  });
+  $("atTotal").textContent=total?fmtDur(total):"-";
+  $("twTime").textContent=total?fmtDur(total):"-";
+  $("atWalk").textContent=walk?fmtDur(walk):"-";
+  $("atCount").textContent=n;
+  var max=Math.max.apply(null,per)||1,bars=$("atBars");bars.innerHTML="";
+  DAYS.forEach(function(day,di){
+    var row=document.createElement("div");row.className="drow";
+    row.innerHTML="<span></span><div class='bar'><i></i></div><b></b>";
+    row.children[0].textContent=day.d;
+    row.querySelector("i").style.width=Math.round(per[di]/max*100)+"%";
+    row.children[2].textContent=per[di]?Math.round(per[di]/60)+"m":"-";
+    bars.appendChild(row);
+  });
+  $("atEmpty").textContent=sess.list.length?"":"Nothing timed yet. Tap Start on an exercise in Workouts, and Stop when you finish, to see how long it took.";
+  var box=$("atList");box.innerHTML="";
+  sess.list.slice(0,8).forEach(function(s){
+    var row=document.createElement("div");row.className="srow";
+    var left=document.createElement("div"),b=document.createElement("b"),sp=document.createElement("span");
+    b.textContent=s.name;sp.textContent=fmtDate(s.date)+" \u00B7 "+fmtTime(s.start)+" - "+fmtTime(s.end)+" \u00B7 "+fmtDur(s.seconds);
+    left.appendChild(b);left.appendChild(sp);
+    var del=document.createElement("button");del.className="link";del.type="button";del.textContent="Delete";
+    del.onclick=function(){
+      if(del.getAttribute("data-sure")!=="1"){del.setAttribute("data-sure","1");del.textContent="Tap again";setTimeout(function(){del.setAttribute("data-sure","");del.textContent="Delete";},3000);return;}
+      deleteSession(s.id);
+    };
+    row.appendChild(left);row.appendChild(del);box.appendChild(row);
+  });
+}
 
 /* ---------- one-time setup of the new controls ---------- */
 function initFeatures(){
@@ -1442,6 +1628,9 @@ function initFeatures(){
   Array.prototype.forEach.call(document.querySelectorAll("[data-rt]"),function(b){b.onclick=function(){startRest(+b.getAttribute("data-rt"));};});
   $("rtStop").onclick=stopRest;
   $("theme").value=loadTheme();
+  $("runStop").onclick=function(){stopExercise();};
+  $("runCancel").onclick=cancelExercise;
+  setInterval(tickRun,1000);
 }
 
 /* ---------- start ---------- */
