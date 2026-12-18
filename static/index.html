@@ -61,6 +61,7 @@ h1{font-size:1.3rem;margin:4px 0 2px}
 .link{background:none;border:none;color:var(--muted);text-decoration:underline;font-size:.8rem;cursor:pointer;padding:8px 0}
 .sync{font-size:.75rem;color:var(--muted);text-align:right;margin:-8px 0 8px}
 .sync.bad{color:#d1453b}
+[hidden]{display:none!important}
 h2{font-size:1.05rem;margin:0 0 6px}
 .userbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
 .userbar h1{margin:0}
@@ -127,6 +128,27 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 .dn-s{fill:var(--muted);font-size:8px}
 .confirm{background:rgba(0,0,0,.55);align-items:center;justify-content:center;padding:20px;z-index:70}
 .cbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;width:100%;max-width:360px}
+a.btn{text-align:center;text-decoration:none}
+.btn.danger{background:#d1453b;color:#fff}
+.strip{background:var(--okbg);border:1px solid var(--ok);border-radius:10px;padding:8px 12px;font-size:.85rem;font-weight:600;margin-bottom:10px}
+.quick{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 10px}
+.chip{background:var(--card);border:1px solid var(--accent);color:var(--accent);border-radius:99px;padding:8px 14px;font:inherit;font-size:.8rem;font-weight:600;cursor:pointer}
+.dots{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:8px 0}
+.dot{height:34px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:.75rem;color:var(--muted);font-weight:600}
+.dot.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.rtface{font-size:2.2rem;font-weight:800;text-align:center;letter-spacing:.05em;margin:6px 0}
+.rtbtns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.rtbtns .btn{margin-top:0;padding:10px 0}
+.tabs3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
+.badges{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.badge{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);opacity:.6}
+.badge.on{opacity:1;border-color:var(--ok);background:var(--okbg)}
+.badge b{display:block;font-size:.85rem}
+.badge span{font-size:.7rem;color:var(--muted)}
+.badge i{font-style:normal;font-size:1.1rem;display:block;margin-bottom:2px}
+.legend.row{flex-direction:row;flex-wrap:wrap;gap:4px 14px;padding-left:0}
+.avgline{fill:none;stroke:#e8a33d;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.wline.thin{stroke-width:1.5;opacity:.7}
 </style>
 </head>
 <body>
@@ -217,6 +239,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
         <div class="err" id="err-s_confirm"></div>
         <h2 style="margin-top:18px">About you</h2>
         <div id="signupFields"></div>
+        <label class="chk"><input type="checkbox" id="s_consent"> <span>I have read and accept the <button type="button" class="link" id="privacyLink" style="display:inline;padding:0;font-size:inherit">privacy notice</button>.</span></label>
+        <div class="err" id="err-s_consent"></div>
         <div class="err" id="signupMsg"></div>
         <button class="btn" id="signupBtn" type="submit">Create account</button>
       </form>
@@ -233,6 +257,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
     <div id="workSec">
       <div class="sub">Tap an exercise when you finish it. Warm up 5 min before, stretch 5 min after.</div>
       <div class="sync" id="sync">Starting...</div>
+      <div class="strip" id="goalStrip" hidden></div>
 
       <div class="card">
         <div class="weekrow">
@@ -242,7 +267,18 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
         </div>
         <div class="bar"><i id="wbar"></i></div>
       </div>
-
+      <div class="card" id="timerCard">
+        <div class="dayhead"><h2>Rest timer</h2><span class="pct" id="rtState">Ready</span></div>
+        <div class="rtface" id="rtFace">00:00</div>
+        <div class="rtbtns">
+          <button class="btn secondary" type="button" data-rt="30">30s</button>
+          <button class="btn secondary" type="button" data-rt="45">45s</button>
+          <button class="btn secondary" type="button" data-rt="60">60s</button>
+          <button class="btn secondary" type="button" data-rt="90">90s</button>
+        </div>
+        <button class="btn danger" id="rtStop" type="button" hidden>Stop timer</button>
+        <div class="hint">Your phone vibrates when the rest is over. Keep the app open while the timer runs.</div>
+      </div>
       <div class="tabs" id="tabs"></div>
       <div id="day"></div>
 
@@ -257,6 +293,30 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
     </div>
 
     <div id="dashSec" hidden>
+      <div class="card" id="weekCard">
+        <div class="dayhead"><h2>This week</h2><span class="pct" id="twRange"></span></div>
+        <div class="dots" id="twDots"></div>
+        <div class="stat">
+          <div><b id="twDays">-</b><span>Workout days</span></div>
+          <div><b id="twStreak">-</b><span>Week streak</span></div>
+          <div><b id="twEx">-</b><span>Exercises</span></div>
+        </div>
+        <div class="hint" id="twMsg"></div>
+        <div class="kv"><span>Weight, last 7 days</span><b id="twWeight">-</b></div>
+        <button class="btn secondary" id="shareBtn" type="button">Share my progress</button>
+        <label class="chk"><input type="checkbox" id="shareWeight"> Include my weight change on the picture</label>
+      </div>
+
+      <div class="card">
+        <h2>Goals</h2>
+        <label class="f" for="g_week">Workout days per week</label>
+        <div class="row2"><select id="g_week"></select><button class="btn secondary" id="saveWeekGoal" type="button" style="margin-top:0">Save</button></div>
+        <label class="f" for="g_weight">Goal weight (kg)</label>
+        <div class="row2"><input type="number" inputmode="decimal" step="0.1" id="g_weight" placeholder="optional"><button class="btn secondary" id="saveGoalWeight" type="button" style="margin-top:0">Save</button></div>
+        <div class="hint" id="goalHint"></div>
+        <div class="err" id="goalMsg"></div>
+      </div>
+
       <div class="card">
         <h2>Workout progress</h2>
         <div class="stat">
@@ -268,6 +328,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
           <div><div id="dDonutEx"></div><div class="legend" id="dLegEx"></div></div>
           <div><div id="dDonutDays"></div><div class="legend" id="dLegDays"></div></div>
         </div>
+        <div class="hint" id="dEmpty"></div>
         <div class="kv"><span>Selected week</span><b id="dThisWeek"></b></div>
         <div class="kv"><span>Exercises completed</span><b id="dEx"></b></div>
         <div class="kv"><span>Best week</span><b id="dBest"></b></div>
@@ -295,6 +356,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
           <div class="hint" id="wGoalText" style="font-size:.85rem"></div>
         </div>
         <div id="wChart" style="margin-top:10px"></div>
+        <div class="legend row" id="wLegend"></div>
+        <div class="hint" id="wEmpty"></div>
         <div class="kv"><span>BMI</span><b id="wBmi">-</b></div>
       </div>
       <div class="card">
@@ -309,6 +372,44 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
       <div class="card">
         <h2>Recent weights</h2>
         <div id="wRecent" class="hint"></div>
+      </div>
+
+      <div class="card">
+        <h2>Body measurements</h2>
+        <div class="tabs3">
+          <button class="tab sel" id="mTab_waist" type="button">Waist</button>
+          <button class="tab" id="mTab_thigh" type="button">Thigh</button>
+          <button class="tab" id="mTab_chest" type="button">Chest</button>
+        </div>
+        <div class="stat">
+          <div><b id="mNow">-</b><span>Now cm</span></div>
+          <div><b id="mChange">-</b><span>Change cm</span></div>
+        </div>
+        <div id="mChart"></div>
+        <div class="hint" id="mEmpty"></div>
+        <h2 style="margin-top:14px">Log measurements (cm)</h2>
+        <label class="f" for="m_date">Date</label><input type="date" id="m_date">
+        <div class="row2">
+          <div><label class="f" for="m_waist">Waist</label><input type="number" inputmode="decimal" step="0.1" id="m_waist"></div>
+          <div><label class="f" for="m_thigh">Thigh</label><input type="number" inputmode="decimal" step="0.1" id="m_thigh"></div>
+        </div>
+        <div class="row2">
+          <div><label class="f" for="m_chest">Chest</label><input type="number" inputmode="decimal" step="0.1" id="m_chest"></div>
+          <div></div>
+        </div>
+        <div class="hint">Measure at the same spot each time, for example waist at the navel, thigh at the widest point.</div>
+        <div class="err" id="mMsg"></div>
+        <button class="btn" id="mSave" type="button">Save measurements</button>
+      </div>
+
+      <div class="card">
+        <div class="dayhead"><h2>Personal bests &amp; badges</h2><span class="pct" id="badgeCount"></span></div>
+        <div class="kv"><span>Best week</span><b id="pbWeek">-</b></div>
+        <div class="kv"><span>Longest streak</span><b id="pbStreak">-</b></div>
+        <div class="kv"><span>Most workout days in a week</span><b id="pbDays">-</b></div>
+        <div class="kv"><span>Lowest weight</span><b id="pbWeight">-</b></div>
+        <div class="kv"><span>Total workout days</span><b id="pbTotal">-</b></div>
+        <div class="badges" id="badges"></div>
       </div>
     </div>
   </div>
@@ -359,6 +460,28 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
       <div class="err" id="rcMsg"></div>
       <button class="btn secondary" id="genRecovery" type="button">Generate new recovery code</button>
     </div>
+    <div class="card">
+      <h2>Appearance</h2>
+      <label class="f" for="theme">Theme</label>
+      <select id="theme">
+        <option value="system">Match my phone</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </div>
+    <div class="card">
+      <h2>Your data</h2>
+      <div class="hint">Download everything stored about you, or delete your account.</div>
+      <a class="btn secondary" id="exportBtn" href="/api/export" download>Download my data (CSV)</a>
+      <button class="link" id="privacyLink2" type="button">Read the privacy notice</button>
+      <h2 style="margin-top:18px;color:#d1453b">Delete account</h2>
+      <div class="hint">This permanently deletes your profile, workouts, weight and measurements. It cannot be undone.</div>
+      <label class="f" for="del_pass">Your password</label>
+      <input id="del_pass" type="password" autocomplete="current-password">
+      <label class="chk"><input type="checkbox" id="del_ok"> <span>I understand this cannot be undone</span></label>
+      <div class="err" id="delMsg"></div>
+      <button class="btn danger" id="delAccount" type="button">Delete my account</button>
+    </div>
     <div style="height:24px"></div>
   </div>
 </main>
@@ -372,6 +495,38 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
       <button class="btn" id="cfClose" type="button" style="margin-top:0">Close</button>
     </div>
     <div class="hint" style="margin-top:10px">Tip: pressing Back again also closes the app.</div>
+  </div>
+</div>
+
+<div class="modal confirm" id="onboard" hidden>
+  <div class="cbox">
+    <div class="hint" id="obStep">Step 1 of 3</div>
+    <h2 id="obTitle" style="margin-top:4px"></h2>
+    <div class="hint" id="obBody" style="font-size:.9rem;line-height:1.5"></div>
+    <div id="obGoal" hidden>
+      <label class="f" for="ob_days">Workout days per week</label>
+      <select id="ob_days"></select>
+    </div>
+    <div class="row2" style="margin-top:16px">
+      <button class="btn secondary" id="obBack" type="button" style="margin-top:0">Back</button>
+      <button class="btn" id="obNext" type="button" style="margin-top:0">Next</button>
+    </div>
+    <button class="link" id="obSkip" type="button" style="margin-top:8px">Skip</button>
+  </div>
+</div>
+
+<div class="modal" id="privacy" hidden>
+  <div class="mhead"><b>Privacy notice</b><button id="privClose" type="button">Close</button></div>
+  <div class="mbody" style="text-align:left">
+    <!-- PLACEHOLDER: replace the support email below. This text is a starting point, not legal advice: have it reviewed before inviting the public (India's DPDP Act applies to personal data). -->
+    <div class="hint" style="font-size:.85rem;line-height:1.55">
+      <p><b>What we store.</b> Your name, email, mobile number, date of birth, gender, height, weight, goal, diet and activity level. Your workout ticks and workout days, your weight and body measurements, and the date you last opened the app.</p>
+      <p><b>Why.</b> To run your account, show your progress and keep your streak. We do not sell your data or use it for advertising.</p>
+      <p><b>Where.</b> In the database used by this app. Passwords are stored as hashes, never as plain text. The app does not collect photos.</p>
+      <p><b>Your choices.</b> You can download your data (CSV) or delete your account and all of its data at any time in Profile.</p>
+      <p><b>Not medical advice.</b> SweatFitLog is a general fitness tracker. Talk to a doctor before starting an exercise or weight loss plan, especially if you have a health condition.</p>
+      <p><b>Contact.</b> [PLACEHOLDER: your support email address]</p>
+    </div>
   </div>
 </div>
 
@@ -393,7 +548,7 @@ var DAYS=[
 {d:"Sun",f:"Rest",ex:[["Easy walk with the family","Any pace",""]]}
 ];
 var WEEKS=12, LASTKEY="sfl.last";
-var me=null, loggedIn=false, flushing=false, section="work";
+var me=null, loggedIn=false, flushing=false, section="work", stats=null, mSel="waist", statsTimer=null;
 var state={week:1,day:(new Date().getDay()+6)%7,done:{},pending:[]};
 function $(id){return document.getElementById(id);}
 
@@ -552,15 +707,16 @@ $("loginForm").onsubmit=function(ev){
 
 $("signupForm").onsubmit=function(ev){
   ev.preventDefault();
-  clearErrors("s_",["email","mobile","password","confirm"]);setMsg("signupMsg","");
+  clearErrors("s_",["email","mobile","password","confirm","consent"]);setMsg("signupMsg","");
   var v=readProfile("s_"),errs=profileErrors(v);
   var email=val("s_email").toLowerCase(),mobile=normMobile(val("s_mobile")),pw=$("s_password").value;
   if(!EMAIL_RE.test(email))errs.email="Enter a valid email address.";
   if(!mobile)errs.mobile="Enter a valid 10-digit mobile number.";
   var pe=pwError(pw);if(pe)errs.password=pe;
   if(pw!==$("s_confirm").value)errs.confirm="Passwords do not match.";
+  if(!$("s_consent").checked)errs.consent="Please accept the privacy notice to create an account.";
   if(Object.keys(errs).length){showErrors("s_",errs,"signupMsg");setMsg("signupMsg","Please fix the highlighted fields.");return;}
-  v.email=email;v.mobile=mobile;v.password=pw;
+  v.email=email;v.mobile=mobile;v.password=pw;v.consent=true;
   var btn=$("signupBtn");btn.disabled=true;
   api("POST","/api/signup",v).then(function(p){
     showWelcome("Welcome!",p);
@@ -609,15 +765,16 @@ $("resetForm").onsubmit=function(ev){
 /* ---------- entering the app ---------- */
 function enter(p,unverified){
   me=p;loggedIn=true;cacheProfile();load();
-  
+  stats=null;try{stats=JSON.parse(localStorage.getItem(skey()+".stats")||"null");}catch(e){}
   updateUserUI();
   showView("app");showSection("work");
+  maybeOnboard();
   if(unverified){connected=false;setStatus();verifySession(0);}
-  else flush().then(pull);
+  else flush().then(pull).then(loadStats);
 }
 function verifySession(tries){
   api("GET","/api/me",undefined,30000).then(function(p){
-    me=p;cacheProfile();updateUserUI();flush().then(pull);
+    me=p;cacheProfile();updateUserUI();flush().then(pull).then(loadStats);
   }).catch(function(e){
     if(e.status===401){sessionExpired();return;}
     setStatus();
@@ -724,7 +881,7 @@ function flush(){
   function next(){
     if(!state.pending.length){flushing=false;save();setStatus();return Promise.resolve();}
     var p=state.pending[0];
-    return api("PUT","/api/progress/"+p.w+"/"+p.d+"/"+p.i,{done:p.v}).then(function(){state.pending.shift();save();return next();});
+    return api("PUT","/api/progress/"+p.w+"/"+p.d+"/"+p.i,{done:p.v,date:p.date}).then(function(){state.pending.shift();save();return next();});
   }
   return next().catch(function(e){flushing=false;if(e&&e.status===401)sessionExpired();else setStatus();});
 }
@@ -745,7 +902,7 @@ function weekCount(w){var n=0,t=0;for(var d=0;d<7;d++){var c=dayCount(w,d);n+=c[
 function setDone(w,d,i,v){
   if(v)state.done[k(w,d,i)]=true;else delete state.done[k(w,d,i)];
   state.pending=state.pending.filter(function(p){return !(p.w===w&&p.d===d&&p.i===i);});
-  state.pending.push({w:w,d:d,i:i,v:v});
+  state.pending.push({w:w,d:d,i:i,v:v,date:todayLocal()});
 }
 
 function render(){
@@ -771,6 +928,11 @@ function render(){
   head.innerHTML="<h2>"+day.d+": "+day.f+"</h2><span class='pct'>"+c[0]+"/"+c[1]+"</span>";
   box.appendChild(head);
   if(c[0]===c[1]){var m=document.createElement("div");m.className="msg";m.textContent="Day complete. Great work!";box.appendChild(m);}
+  var q=document.createElement("div");q.className="quick";
+  if(c[0]<c[1]){var b1=document.createElement("button");b1.className="chip";b1.textContent="Mark all done";b1.onclick=function(){markDay(w,d,true);};q.appendChild(b1);}
+  if(w>1){var gain=0;day.ex.forEach(function(e,i){if(state.done[k(w-1,d,i)]&&!state.done[k(w,d,i)])gain++;});
+    if(gain){var b2=document.createElement("button");b2.className="chip";b2.textContent="Same as last week";b2.onclick=function(){copyLast(w,d);};q.appendChild(b2);}}
+  if(q.children.length)box.appendChild(q);
   day.ex.forEach(function(e,i){
     var on=!!state.done[k(w,d,i)],b=document.createElement("div");
     b.className="item"+(on?" on":"");
@@ -779,7 +941,7 @@ function render(){
     main.innerHTML="<span class='box'>"+(on?"\u2713":"")+"</span><span><div class='name'></div><div class='sets'></div></span>";
     main.querySelector(".name").textContent=e[0];
     main.querySelector(".sets").textContent=e[1];
-    main.onclick=function(){setDone(w,d,i,!state.done[k(w,d,i)]);save();render();setStatus();flush();};
+    main.onclick=function(){setDone(w,d,i,!state.done[k(w,d,i)]);save();render();setStatus();flush().then(scheduleStats);};
     b.appendChild(main);
     if(e[2]){var h=document.createElement("button");h.className="how";h.textContent="How to";h.onclick=function(){openHow(e);};b.appendChild(h);}
     box.appendChild(b);
@@ -793,6 +955,7 @@ function render(){
     b.onclick=function(){state.week=n;save();render();window.scrollTo(0,0);};
     wk.appendChild(b);
   })(n);}
+  renderStrip();
   setStatus();
 }
 
@@ -817,11 +980,13 @@ function openHow(e){
 function hideHow(){$("modal").hidden=true;}
 function closeHow(){if(!backNav("modal"))hideHow();}
 $("mclose").onclick=closeHow;
-document.addEventListener("keydown",function(ev){if(ev.key==="Escape"){hideConfirm();closeHow();toggleMenu(false);}});
+document.addEventListener("keydown",function(ev){if(ev.key==="Escape"){hideConfirm();closeHow();closePrivacy();toggleMenu(false);}});
 window.addEventListener("popstate",function(){
   var atRoot=!!(history.state&&history.state.o==="root");
   function rearm(){if(atRoot)pushNav("home");}
   if(!$("confirm").hidden){hideConfirm();rearm();return;}
+  if(!$("onboard").hidden){rearm();return;}                                  // the welcome steps ignore Back
+  if(!$("privacy").hidden){hidePrivacy();rearm();return;}
   if(!$("modal").hidden){hideHow();rearm();return;}                          // Back closes the image
   if(!loggedIn){
     if(!$("resetForm").hidden){selectTab(true);rearm();return;}
@@ -832,14 +997,16 @@ window.addEventListener("popstate",function(){
   if(section==="dash"&&!$("appView").hidden){showSection("work");rearm();return;}   // Dashboard -> Workouts
   if(atRoot)askClose();                                                      // Home: ask "Close the application?"
 });
-window.addEventListener("online",function(){flush().then(pull);});
+window.addEventListener("online",function(){flush().then(pull).then(loadStats);});
 window.addEventListener("offline",setStatus);
 
 
 /* ---------- dashboard ---------- */
 var MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function fmtDate(iso){var p=String(iso).split("-");return (+p[2])+" "+MONTHS[+p[1]-1];}
-function todayLocal(){var d=new Date(),z=function(n){return (n<10?"0":"")+n;};return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate());}
+function z2(n){return (n<10?"0":"")+n;}
+function todayLocal(){var d=new Date();return d.getFullYear()+"-"+z2(d.getMonth()+1)+"-"+z2(d.getDate());}
+function addDays(iso,n){var p=String(iso).split("-"),d=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]+n));return d.getUTCFullYear()+"-"+z2(d.getUTCMonth()+1)+"-"+z2(d.getUTCDate());}
 function r1(x){return Math.round(x*10)/10;}
 function showSection(s){
   section=s;
@@ -851,6 +1018,61 @@ function showSection(s){
 $("secWork").onclick=function(){if(section==="dash"){if(!backNav("dash"))showSection("work");}};
 $("secDash").onclick=function(){if(section!=="dash"){pushNav("dash");showSection("dash");}};
 
+/* ---------- streaks and weekly goal ---------- */
+function scheduleStats(){clearTimeout(statsTimer);statsTimer=setTimeout(loadStats,700);}
+function loadStats(){
+  if(!loggedIn||!navigator.onLine)return Promise.resolve();
+  return api("GET","/api/stats?today="+todayLocal()).then(function(s){
+    stats=s;try{localStorage.setItem(skey()+".stats",JSON.stringify(s));}catch(e){}
+    renderStrip();if(section==="dash")renderDash();
+  }).catch(function(e){if(e&&e.status===401)sessionExpired();});
+}
+function renderStrip(){
+  var el=$("goalStrip");
+  if(!stats){el.hidden=true;return;}
+  var w=stats.week;
+  el.hidden=false;
+  el.textContent="This week: "+w.active_days+" of "+w.goal+" workout days"+(stats.streak_weeks?" \u00B7 "+stats.streak_weeks+"-week streak":"")+(w.met?" \u00B7 goal reached":"");
+}
+
+/* ---------- quick log ---------- */
+function markDay(w,d,val){
+  DAYS[d].ex.forEach(function(e,i){if(!!state.done[k(w,d,i)]!==val)setDone(w,d,i,val);});
+  save();render();setStatus();flush().then(scheduleStats);
+}
+function copyLast(w,d){
+  DAYS[d].ex.forEach(function(e,i){if(state.done[k(w-1,d,i)]&&!state.done[k(w,d,i)])setDone(w,d,i,true);});
+  save();render();setStatus();flush().then(scheduleStats);
+}
+
+/* ---------- rest timer ---------- */
+var rt={end:0,timer:null};
+function fmtClock(s){return z2(Math.floor(s/60))+":"+z2(s%60);}
+function startRest(sec){
+  stopRest();
+  rt.end=Date.now()+sec*1000;
+  $("rtStop").hidden=false;$("rtState").textContent="Resting...";
+  tickRest();rt.timer=setInterval(tickRest,250);
+}
+function tickRest(){
+  var left=Math.max(0,Math.ceil((rt.end-Date.now())/1000));
+  $("rtFace").textContent=fmtClock(left);
+  if(left<=0){clearInterval(rt.timer);rt.timer=null;finishRest();}
+}
+function stopRest(){
+  clearInterval(rt.timer);rt.timer=null;
+  $("rtStop").hidden=true;$("rtState").textContent="Ready";$("rtFace").textContent="00:00";
+}
+function finishRest(){
+  $("rtStop").hidden=true;$("rtFace").textContent="00:00";$("rtState").textContent="Rest over. Go!";
+  try{if(navigator.vibrate)navigator.vibrate([400,150,400,150,600]);}catch(e){}
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(AC){var c=new AC(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=0.15;o.start();setTimeout(function(){try{o.stop();c.close();}catch(e){}},350);}
+  }catch(e){}
+}
+
+/* ---------- charts ---------- */
 function donutSVG(segs,center,sub){
   var R=42,C=2*Math.PI*R,total=0,off=0;
   segs.forEach(function(g){total+=g.v;});if(!total)total=1;
@@ -863,7 +1085,7 @@ function donutSVG(segs,center,sub){
   });
   return s+'<text x="60" y="62" text-anchor="middle" class="dn-c">'+center+'</text><text x="60" y="77" text-anchor="middle" class="dn-s">'+sub+'</text></svg>';
 }
-function legendHTML(items){return items.map(function(i){return '<span><i class="'+i[0]+'"></i>'+i[1]+': '+i[2]+'</span>';}).join("");}
+function legendHTML(items){return items.map(function(i){return '<span><i class="'+i[0]+'"></i>'+i[1]+(i[2]===undefined?'':': '+i[2])+'</span>';}).join("");}
 
 function weekChartSVG(a,cur){
   var W=320,H=130,pl=6,pb=18,pt=8,bw=(W-pl*2)/a.length,ch=H-pb-pt;
@@ -878,29 +1100,71 @@ function weekChartSVG(a,cur){
   return s+'</svg>';
 }
 
-function weightChartSVG(log,goal){
+/* line chart for weight and body measurements. pts = [{date, v}], opt = {goal, avg, unit} */
+function lineChartSVG(pts,opt){
+  opt=opt||{};
   var W=320,H=170,pl=34,pr=14,pt=14,pb=26;
-  var pts=log.map(function(e){return {t:Date.parse(e.date+"T00:00:00Z"),kg:e.kg,date:e.date};});
-  var vals=pts.map(function(p){return p.kg;});if(goal!=null)vals.push(goal);
+  var P=pts.map(function(e){return {t:Date.parse(e.date+"T00:00:00Z"),v:e.v,date:e.date};});
+  var avg=null;
+  if(opt.avg&&P.length>=3){avg=P.map(function(p,i){var a=Math.max(0,i-6),s=0,n=0;for(var x=a;x<=i;x++){s+=P[x].v;n++;}return s/n;});}   // 7-entry moving average
+  var vals=P.map(function(p){return p.v;});
+  if(opt.goal!=null)vals.push(opt.goal);
+  if(avg)avg.forEach(function(a){vals.push(a);});
   var lo=Math.min.apply(null,vals),hi=Math.max.apply(null,vals),pad=Math.max(1,(hi-lo)*0.15);
   lo=Math.floor(lo-pad);hi=Math.ceil(hi+pad);
-  var t0=pts[0].t,t1=pts[pts.length-1].t;
+  var t0=P[0].t,t1=P[P.length-1].t;
   function X(t){return t1===t0?pl+(W-pl-pr)/2:pl+(W-pl-pr)*(t-t0)/(t1-t0);}
   function Y(v){return pt+(H-pt-pb)*(hi-v)/(hi-lo);}
-  var s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Weight over time chart">';
+  var s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Trend chart">';
   [lo,(lo+hi)/2,hi].forEach(function(v){
     s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" class="gridl"/><text x="'+(pl-5)+'" y="'+(Y(v)+3)+'" text-anchor="end" class="axis">'+r1(v)+'</text>';
   });
-  if(goal!=null){s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(goal)+'" y2="'+Y(goal)+'" class="goall"/><text x="'+(W-pr)+'" y="'+(Y(goal)-4)+'" text-anchor="end" class="goalt">Goal '+goal+'</text>';}
-  if(pts.length>1)s+='<polyline class="wline" points="'+pts.map(function(p){return X(p.t)+","+Y(p.kg);}).join(" ")+'"/>';
-  pts.forEach(function(p){s+='<circle cx="'+X(p.t)+'" cy="'+Y(p.kg)+'" r="3.5" class="wdot"><title>'+fmtDate(p.date)+': '+p.kg+' kg</title></circle>';});
-  var last=pts[pts.length-1];
-  s+='<text x="'+X(last.t)+'" y="'+(Y(last.kg)-8)+'" text-anchor="'+(pts.length>1?"end":"middle")+'" class="lastt">'+last.kg+'</text>';
-  s+='<text x="'+X(t0)+'" y="'+(H-8)+'" text-anchor="'+(pts.length>1?"start":"middle")+'" class="axis">'+fmtDate(pts[0].date)+'</text>';
-  if(pts.length>1)s+='<text x="'+X(t1)+'" y="'+(H-8)+'" text-anchor="end" class="axis">'+fmtDate(last.date)+'</text>';
+  if(opt.goal!=null){s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(opt.goal)+'" y2="'+Y(opt.goal)+'" class="goall"/><text x="'+(W-pr)+'" y="'+(Y(opt.goal)-4)+'" text-anchor="end" class="goalt">Goal '+opt.goal+'</text>';}
+  if(P.length>1)s+='<polyline class="wline'+(avg?' thin':'')+'" points="'+P.map(function(p){return X(p.t)+","+Y(p.v);}).join(" ")+'"/>';
+  if(avg)s+='<polyline class="avgline" points="'+P.map(function(p,i){return X(p.t)+","+Y(avg[i]);}).join(" ")+'"/>';
+  P.forEach(function(p){s+='<circle cx="'+X(p.t)+'" cy="'+Y(p.v)+'" r="3.5" class="wdot"><title>'+fmtDate(p.date)+': '+p.v+(opt.unit?' '+opt.unit:'')+'</title></circle>';});
+  var last=P[P.length-1];
+  s+='<text x="'+X(last.t)+'" y="'+(Y(last.v)-8)+'" text-anchor="'+(P.length>1?"end":"middle")+'" class="lastt">'+last.v+'</text>';
+  s+='<text x="'+X(t0)+'" y="'+(H-8)+'" text-anchor="'+(P.length>1?"start":"middle")+'" class="axis">'+fmtDate(P[0].date)+'</text>';
+  if(P.length>1)s+='<text x="'+X(t1)+'" y="'+(H-8)+'" text-anchor="end" class="axis">'+fmtDate(last.date)+'</text>';
   return s+'</svg>';
 }
 
+/* ---------- dashboard screen ---------- */
+function weightDelta7(){
+  var log=me.weight_log||[];if(log.length<2)return null;
+  var last=log[log.length-1],cut=addDays(todayLocal(),-7),ref=null;
+  for(var i=log.length-2;i>=0;i--){if(log[i].date<=cut){ref=log[i];break;}}
+  return ref?r1(last.kg-ref.kg):null;
+}
+function renderThisWeek(){
+  var s=stats;
+  if(!s){
+    $("twRange").textContent="";$("twDays").textContent="-";$("twStreak").textContent="-";$("twEx").textContent="-";
+    $("twDots").innerHTML="";$("twMsg").textContent="Connect to the internet to load your weekly goal and streak.";
+  }else{
+    var wk=s.week;
+    $("twRange").textContent=fmtDate(wk.start)+" - "+fmtDate(wk.end);
+    var dots=$("twDots");dots.innerHTML="";
+    ["M","T","W","T","F","S","S"].forEach(function(l,i){var x=document.createElement("div");x.className="dot"+(wk.days[i]?" on":"");x.textContent=l;dots.appendChild(x);});
+    $("twDays").textContent=wk.active_days+"/"+wk.goal;
+    $("twStreak").textContent=s.streak_weeks;
+    $("twEx").textContent=wk.exercises;
+    var left=wk.goal-wk.active_days,msg;
+    if(wk.met)msg="Goal reached this week. Keep your "+s.streak_weeks+"-week streak going.";
+    else if(s.total_active_days===0)msg="No workouts logged yet. Tick an exercise to start your streak.";
+    else msg="Just "+left+" more workout day"+(left>1?"s":"")+" to hit your goal this week.";
+    $("twMsg").textContent=msg;
+  }
+  var dw=weightDelta7();
+  $("twWeight").textContent=dw===null?"-":(dw>0?"+":"")+dw+" kg";
+}
+function renderGoals(){
+  var sel=$("g_week");sel.value=String(me.weekly_goal||4);
+  if(document.activeElement!==$("g_weight"))$("g_weight").value=me.goal_weight_kg==null?"":me.goal_weight_kg;
+  var minKg=Math.ceil(18.5*Math.pow(me.height_cm/100,2)*10)/10;
+  $("goalHint").textContent="A healthy pace is about 0.25 to 1 kg per week. For your height, choose a goal weight of at least "+minKg+" kg. This app gives general fitness tracking, not medical advice.";
+}
 function renderDash(){
   if(!me)return;
   var totalEx=0,doneEx=0,daysDone=0,daysPart=0,weeksDone=0,best=0,bestW=0,wk=[];
@@ -917,10 +1181,11 @@ function renderDash(){
   $("dDonutDays").innerHTML=donutSVG([{v:daysDone,cls:"dn-ok",label:"Complete"},{v:daysPart,cls:"dn-part",label:"In progress"},{v:notStarted,cls:"dn-none",label:"Not started"}],daysDone+"/"+totalDays,"days complete");
   $("dLegDays").innerHTML=legendHTML([["sw-ok","Complete",daysDone],["sw-part","In progress",daysPart],["sw-none","Not started",notStarted]]);
   $("dOverall").textContent=pctEx+"%";
-  $("dDays").textContent=daysDone+"/"+(WEEKS*7);
+  $("dDays").textContent=daysDone+"/"+totalDays;
   $("dWeeks").textContent=weeksDone+"/"+WEEKS;
   $("dEx").textContent=doneEx+" of "+totalEx;
   $("dBest").textContent=best?("Week "+bestW+" ("+best+"%)"):"-";
+  $("dEmpty").textContent=doneEx===0?"Nothing logged yet. Open Workouts and tick your first exercise to see your progress here.":"";
   var cw=weekCount(state.week);
   $("dThisWeek").textContent="Week "+state.week+": "+cw[0]+" of "+cw[1]+" ("+Math.round(cw[0]/cw[1]*100)+"%)";
   $("dWeekChart").innerHTML=weekChartSVG(wk,state.week);
@@ -934,7 +1199,7 @@ function renderDash(){
     row.children[2].textContent=c[0]+"/"+c[1];
     box.appendChild(row);
   });
-  renderWeightDash();
+  renderThisWeek();renderGoals();renderWeightDash();renderMeasures();renderBests();
 }
 
 function renderWeightDash(){
@@ -952,10 +1217,12 @@ function renderWeightDash(){
     var left=r1(Math.abs(goal-now)),reached=(goal<start)?now<=goal:now>=goal;
     $("wGoalText").textContent=reached?"Goal reached. Great work!":pct+"% of the way to your goal. "+left+" kg to go.";
   }else gw.hidden=true;
-  $("wChart").innerHTML=log.length?weightChartSVG(log,goal):"";
+  $("wChart").innerHTML=log.length?lineChartSVG(log.map(function(e){return {date:e.date,v:e.kg};}),{goal:goal,avg:true,unit:"kg"}):"";
+  $("wLegend").innerHTML=log.length>=3?legendHTML([["sw-acc","Weigh-ins"],["sw-part","Trend (7-entry average)"]]):"";
+  $("wEmpty").textContent=log.length<3?"Weigh yourself a few times a week. Daily weight bounces around, so a trend line appears after 3 entries and shows your real direction.":"";
   var rec=$("wRecent");rec.innerHTML="";
   if(!log.length){rec.textContent="No entries yet.";}
-  else{log.slice().reverse().slice(0,6).forEach(function(e,i,arr){
+  else{log.slice().reverse().slice(0,6).forEach(function(e){
     var row=document.createElement("div");row.className="kv";
     var a=document.createElement("span");a.textContent=fmtDate(e.date)+", "+e.date.slice(0,4);
     var b=document.createElement("b");b.textContent=e.kg+" kg";
@@ -979,6 +1246,204 @@ $("lwSave").onclick=function(){
   }).then(function(){btn.disabled=false;});
 };
 
+/* goals */
+function handleGoalError(e,fallbackId){
+  if(e.status===401){sessionExpired();return;}
+  if(e.data&&e.data.errors){var m=e.data.errors.goal_weight_kg||e.data.errors.weekly_goal;setMsg("goalMsg",m||e.message);}
+  else setMsg("goalMsg",e.status?e.message:"You are offline. Connect to the internet to save.");
+}
+$("saveWeekGoal").onclick=function(){
+  setMsg("goalMsg","");var btn=this;btn.disabled=true;
+  api("POST","/api/settings",{weekly_goal:parseInt($("g_week").value,10)}).then(function(p){
+    me=p;cacheProfile();renderDash();setMsg("goalMsg","Weekly goal saved.",true);return loadStats();
+  }).catch(handleGoalError).then(function(){btn.disabled=false;});
+};
+$("saveGoalWeight").onclick=function(){
+  setMsg("goalMsg","");var btn=this;btn.disabled=true;
+  api("POST","/api/goal",{goal_weight_kg:numOrNull(val("g_weight"))}).then(function(p){
+    me=p;cacheProfile();renderDash();setMsg("goalMsg",p.goal_weight_kg==null?"Goal weight cleared.":"Goal weight saved.",true);
+  }).catch(handleGoalError).then(function(){btn.disabled=false;});
+};
+
+/* body measurements */
+var M_LABEL={waist:"Waist",thigh:"Thigh",chest:"Chest"};
+function renderMeasures(){
+  var ms=me.measurements||[];
+  ["waist","thigh","chest"].forEach(function(key){$("mTab_"+key).className="tab"+(mSel===key?" sel":"");});
+  var pts=ms.filter(function(e){return e[mSel]!=null;}).map(function(e){return {date:e.date,v:e[mSel]};});
+  if(!pts.length){
+    $("mNow").textContent="-";$("mChange").textContent="-";$("mChart").innerHTML="";
+    $("mEmpty").textContent="No "+M_LABEL[mSel].toLowerCase()+" entries yet. Add your first one below. Inches often change before the scale does.";
+  }else{
+    var now=pts[pts.length-1].v,chg=r1(now-pts[0].v);
+    $("mNow").textContent=now;$("mChange").textContent=(chg>0?"+":"")+chg;
+    $("mChart").innerHTML=lineChartSVG(pts,{unit:"cm"});$("mEmpty").textContent="";
+  }
+  var di=$("m_date");di.max=todayLocal();if(!di.value)di.value=todayLocal();
+}
+["waist","thigh","chest"].forEach(function(key){$("mTab_"+key).onclick=function(){mSel=key;renderMeasures();};});
+$("mSave").onclick=function(){
+  setMsg("mMsg","");
+  var body={date:val("m_date"),waist:numOrNull(val("m_waist")),thigh:numOrNull(val("m_thigh")),chest:numOrNull(val("m_chest"))};
+  if(body.waist===null&&body.thigh===null&&body.chest===null){setMsg("mMsg","Enter at least one measurement in cm.");return;}
+  var btn=this;btn.disabled=true;
+  api("POST","/api/measurements",body).then(function(p){
+    me=p;cacheProfile();["m_waist","m_thigh","m_chest"].forEach(function(id){$(id).value="";});$("m_date").value=todayLocal();
+    renderDash();setMsg("mMsg","Saved.",true);
+  }).catch(function(e){
+    if(e.status===401){sessionExpired();return;}
+    if(e.data&&e.data.errors){var er=e.data.errors;setMsg("mMsg",er.waist||er.thigh||er.chest||er.date||er.general||e.message);}
+    else setMsg("mMsg",e.status?e.message:"You are offline. Connect to the internet to save.");
+  }).then(function(){btn.disabled=false;});
+};
+
+/* personal bests and badges */
+function renderBests(){
+  var totalEx=0,doneEx=0,fullDays=0,fullWeeks=0,bestPct=0,bestW=0;
+  for(var w=1;w<=WEEKS;w++){
+    var c=weekCount(w),pct=Math.round(c[0]/c[1]*100);
+    doneEx+=c[0];totalEx+=c[1];
+    if(pct>bestPct){bestPct=pct;bestW=w;}
+    if(pct===100)fullWeeks++;
+    for(var d=0;d<7;d++){var dc=dayCount(w,d);if(dc[0]===dc[1])fullDays++;}
+  }
+  var s=stats||{},log=me.weight_log||[],lowest=null,first=log.length?log[0].kg:null;
+  log.forEach(function(e){if(lowest===null||e.kg<lowest)lowest=e.kg;});
+  var drop=(first!==null&&lowest!==null)?first-lowest:0,streak=s.best_streak_weeks||0,active=s.total_active_days||0;
+  $("pbWeek").textContent=bestPct?"Week "+bestW+" ("+bestPct+"%)":"-";
+  $("pbStreak").textContent=streak?streak+" week"+(streak>1?"s":""):"-";
+  $("pbDays").textContent=s.best_week_days?s.best_week_days+" days":"-";
+  $("pbWeight").textContent=lowest===null?"-":lowest+" kg";
+  $("pbTotal").textContent=stats?active:"-";
+  var B=[["First step","Tick your first exercise",doneEx>=1||active>=1],
+    ["Full day","Finish every exercise in a day",fullDays>=1],
+    ["Full week","Finish a whole week",fullWeeks>=1],
+    ["Halfway","Complete half of the plan",totalEx>0&&doneEx>=totalEx/2],
+    ["On target","Hit your weekly goal once",streak>=1],
+    ["4-week streak","Hit your goal 4 weeks in a row",streak>=4],
+    ["10 workout days","Train on 10 different days",active>=10],
+    ["1 kg down","Lose 1 kg from your first weigh-in",drop>=1],
+    ["5 kg down","Lose 5 kg from your first weigh-in",drop>=5],
+    ["Measured","Log your first body measurement",(me.measurements||[]).length>=1]];
+  var box=$("badges"),n=0;box.innerHTML="";
+  B.forEach(function(b){
+    if(b[2])n++;
+    var el=document.createElement("div");el.className="badge"+(b[2]?" on":"");
+    el.innerHTML="<i></i><b></b><span></span>";
+    el.children[0].textContent=b[2]?"\u2605":"\u25CB";el.children[1].textContent=b[0];el.children[2].textContent=b[1];
+    box.appendChild(el);
+  });
+  $("badgeCount").textContent=n+" of "+B.length+" earned";
+}
+
+/* ---------- share card (image for WhatsApp / Instagram) ---------- */
+function makeShareCard(includeWeight){
+  var cv=document.createElement("canvas");cv.width=1080;cv.height=1350;
+  var c=cv.getContext("2d");
+  var g=c.createLinearGradient(0,0,1080,1350);g.addColorStop(0,"#1f6feb");g.addColorStop(1,"#0b3d91");
+  c.fillStyle=g;c.fillRect(0,0,1080,1350);
+  c.fillStyle="#ffffff";c.textAlign="center";
+  c.font="700 64px Arial, sans-serif";c.fillText("SweatFitLog",540,140);
+  var first=String(me.name||"").trim().split(/\s+/)[0]||"My";
+  c.font="400 46px Arial, sans-serif";c.fillText(first+"'s progress",540,220);
+  var wk=stats?stats.week:{active_days:0,goal:me.weekly_goal||4},sw=stats?stats.streak_weeks:0;
+  c.font="800 260px Arial, sans-serif";c.fillText(wk.active_days+"/"+wk.goal,540,640);
+  c.font="400 54px Arial, sans-serif";c.fillText("workout days this week",540,720);
+  var totalEx=0,doneEx=0;for(var w=1;w<=WEEKS;w++){var cc=weekCount(w);doneEx+=cc[0];totalEx+=cc[1];}
+  var lines=[sw+"-week streak","Plan "+Math.round(doneEx/totalEx*100)+"% complete"];
+  if(includeWeight){var log=me.weight_log||[];if(log.length>1){var ch=r1(log[log.length-1].kg-log[0].kg);lines.push((ch>0?"+":"")+ch+" kg since I started");}}
+  c.font="700 62px Arial, sans-serif";
+  lines.forEach(function(t,i){c.fillText(t,540,850+i*100);});
+  c.font="400 40px Arial, sans-serif";c.fillStyle="rgba(255,255,255,.85)";
+  c.fillText("Track your workouts with SweatFitLog",540,1230);
+  c.fillText(location.host,540,1290);
+  return cv;
+}
+$("shareBtn").onclick=function(){
+  var cv;
+  try{cv=makeShareCard($("shareWeight").checked);}catch(e){toast("Could not create the image on this device.");return;}
+  cv.toBlob(function(blob){
+    if(!blob){toast("Could not create the image on this device.");return;}
+    var file=null;try{file=new File([blob],"sweatfitlog-progress.png",{type:"image/png"});}catch(e){}
+    if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+      navigator.share({files:[file],title:"My SweatFitLog progress",text:"My progress on SweatFitLog"}).catch(function(){});
+    }else{
+      var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="sweatfitlog-progress.png";
+      document.body.appendChild(a);a.click();a.remove();toast("Image saved. Share it from your gallery.");
+    }
+  },"image/png");
+};
+
+/* ---------- onboarding ---------- */
+var obStep=0;
+var OB=[
+ {t:"Welcome to SweatFitLog",b:"Your 12-week home plan is ready. Each day lists your exercises. Tap an exercise when you finish it, and tap How to to see the correct form."},
+ {t:"Set your weekly goal",b:"How many days a week do you want to work out? Your streak grows every week you reach this goal. Start small. 3 or 4 days is a great start.",goal:true},
+ {t:"Make it a habit",b:"Use the rest timer between sets, log your weight and measurements on the Dashboard, and collect badges as you improve. A healthy pace is about 0.25 to 1 kg of weight loss per week."}];
+function maybeOnboard(){
+  var seen=false;try{seen=!!localStorage.getItem("sfl.ob."+me.profile_id);}catch(e){}
+  if(me.onboarded===false&&!seen){obStep=0;$("ob_days").value=String(me.weekly_goal||4);showOb();}
+}
+function showOb(){
+  var s=OB[obStep];
+  $("onboard").hidden=false;
+  $("obStep").textContent="Step "+(obStep+1)+" of "+OB.length;
+  $("obTitle").textContent=s.t;$("obBody").textContent=s.b;
+  $("obGoal").hidden=!s.goal;
+  $("obBack").style.visibility=obStep===0?"hidden":"visible";
+  $("obNext").textContent=obStep===OB.length-1?"Done":"Next";
+}
+function finishOb(save){
+  $("onboard").hidden=true;
+  try{localStorage.setItem("sfl.ob."+me.profile_id,"1");}catch(e){}
+  var body={onboarded:true};if(save)body.weekly_goal=parseInt($("ob_days").value,10);
+  api("POST","/api/settings",body).then(function(p){me=p;cacheProfile();renderStrip();loadStats();if(section==="dash")renderDash();}).catch(function(){});
+}
+$("obNext").onclick=function(){if(obStep<OB.length-1){obStep++;showOb();}else finishOb(true);};
+$("obBack").onclick=function(){if(obStep>0){obStep--;showOb();}};
+$("obSkip").onclick=function(){finishOb(false);};
+
+/* ---------- privacy notice, theme, your data ---------- */
+function openPrivacy(){$("privacy").hidden=false;pushNav("privacy");}
+function hidePrivacy(){$("privacy").hidden=true;}
+function closePrivacy(){if(!backNav("privacy"))hidePrivacy();}
+$("privacyLink").onclick=function(){openPrivacy();};
+$("privacyLink2").onclick=function(){openPrivacy();};
+$("privClose").onclick=closePrivacy;
+
+function applyTheme(v){var r=document.documentElement;if(v==="light"||v==="dark")r.setAttribute("data-theme",v);else r.removeAttribute("data-theme");}
+function loadTheme(){var v="system";try{v=localStorage.getItem("sfl.theme")||"system";}catch(e){}applyTheme(v);return v;}
+$("theme").onchange=function(){try{localStorage.setItem("sfl.theme",this.value);}catch(e){}applyTheme(this.value);};
+
+$("delAccount").onclick=function(){
+  setMsg("delMsg","");
+  var pw=$("del_pass").value;
+  if(!pw){setMsg("delMsg","Enter your password to confirm.");return;}
+  if(!$("del_ok").checked){setMsg("delMsg","Tick the box to confirm.");return;}
+  var btn=this;btn.disabled=true;
+  api("DELETE","/api/me",{password:pw}).then(function(){
+    var pid=me.profile_id;
+    try{["sfl.v3."+pid,"sfl.v3."+pid+".stats","sfl.ob."+pid,LASTKEY].forEach(function(x){localStorage.removeItem(x);});}catch(e){}
+    me=null;stats=null;$("del_pass").value="";$("del_ok").checked=false;
+    showAuth("Your account and all its data were deleted.");selectTab(true);
+  }).catch(function(e){
+    if(e.status===401){sessionExpired();return;}
+    if(e.data&&e.data.errors)setMsg("delMsg",e.data.errors.password||e.message);
+    else setMsg("delMsg",e.status?e.message:"You are offline. Connect to the internet to delete your account.");
+  }).then(function(){btn.disabled=false;});
+};
+
+/* ---------- one-time setup of the new controls ---------- */
+function initFeatures(){
+  [["g_week",1],["ob_days",1]].forEach(function(x){
+    var sel=$(x[0]);for(var n=1;n<=7;n++){var o=document.createElement("option");o.value=String(n);o.textContent=n+(n===1?" day":" days")+" a week";sel.appendChild(o);}
+    sel.value="4";
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-rt]"),function(b){b.onclick=function(){startRest(+b.getAttribute("data-rt"));};});
+  $("rtStop").onclick=stopRest;
+  $("theme").value=loadTheme();
+}
+
 /* ---------- start ---------- */
 (function initHistory(){      // baseline [root, home] so the first Back press can be intercepted
   try{
@@ -990,6 +1455,7 @@ $("lwSave").onclick=function(){
 })();
 $("signupFields").innerHTML=fieldsHTML("s_");
 $("profFields").innerHTML=fieldsHTML("p_");
+initFeatures();
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(function(){});}
 boot();
 

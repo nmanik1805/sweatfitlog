@@ -1,10 +1,14 @@
+import csv
+import hmac
+import io
+import math
 import os
 import re
 import secrets
 from datetime import date, datetime, timedelta, timezone
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, request, send_from_directory, session
+from flask import Flask, Response, jsonify, request, send_from_directory, session
 from pymongo import MongoClient
 from pymongo.errors import DuplicateKeyError
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -29,6 +33,7 @@ app.config.update(
 client = MongoClient(MONGODB_URI, serverSelectionTimeoutMS=8000)
 db = client[DB_NAME]
 users = db["users"]
+activity = db["activity"]  # one doc per user per calendar day with ticks: {_id: "<profile_id>:<date>", n: ticks}
 user_progress = db["user_progress"]  # one doc per user per week: {_id: "<profile_id>:<week>", done: {"d-i": true}}
 
 GENDERS = {"male", "female", "other", "prefer_not"}
@@ -54,6 +59,7 @@ def ensure_indexes():
     users.create_index("email", unique=True)
     users.create_index("mobile", unique=True)
     user_progress.create_index("user")
+    activity.create_index("user")
     _indexes_ready = True
 
 
@@ -155,6 +161,16 @@ def age_from(dob_str):
     return t.year - d.year - ((t.month, t.day) < (d.month, d.day))
 
 
+def min_goal_weight(height_cm):
+    """Lowest goal weight we accept: BMI 18.5 at the user's height."""
+    return math.ceil(18.5 * (height_cm / 100) ** 2 * 10) / 10
+
+
+def goal_too_low_msg(height_cm):
+    return (f"That goal is below a healthy BMI range. For your height, choose at least "
+            f"{min_goal_weight(height_cm)} kg, and talk to a doctor before aiming lower.")
+
+
 def validate_profile(d):
     errs, out = {}, {}
     name = str(d.get("name") or "").strip()
@@ -183,6 +199,8 @@ def validate_profile(d):
     if gw_raw not in (None, "") and gw is None:
         errs["goal_weight_kg"] = "Goal weight must be 30-300 kg."
     out["goal_weight_kg"] = gw
+    if gw is not None and h is not None and gw < min_goal_weight(h):
+        errs["goal_weight_kg"] = goal_too_low_msg(h)
     for key, allowed, msg in (
         ("activity", ACTIVITY, "Select your activity level."),
         ("diet", DIETS, "Select your diet type."),
@@ -218,6 +236,9 @@ def public(u):
         "bmi": round(w / ((h / 100) ** 2), 1),
         "weight_log": u.get("weight_log", [])[-200:],
         "member_since": u["created"].date().isoformat(),
+        "weekly_goal": u.get("weekly_goal", 4),
+        "onboarded": u.get("onboarded", True),   # accounts made before onboarding existed skip it
+        "measurements": u.get("measurements", [])[-100:],
     }
 
 
@@ -333,6 +354,8 @@ def signup():
     pw_err = password_error(data.get("password"))
     if pw_err:
         errors["password"] = pw_err
+    if data.get("consent") is not True:
+        errors["consent"] = "Please accept the privacy notice to create an account."
     if errors:
         return {"errors": errors}, 400
 
@@ -356,6 +379,11 @@ def signup():
         "weight_log": [{"date": date.today().isoformat(), "kg": clean["weight_kg"]}],
         "failed_logins": 0,
         "locked_until": None,
+        "weekly_goal": 4,
+        "onboarded": False,
+        "measurements": [],
+        "consent_at": now,
+        "last_seen": date.today().isoformat(),
         "created": now,
         "updated": now,
     }
@@ -398,7 +426,7 @@ def login():
         register_failure(user)
         return generic, 401
 
-    users.update_one({"_id": user["_id"]}, {"$set": {"failed_logins": 0, "locked_until": None}})
+    users.update_one({"_id": user["_id"]}, {"$set": {"failed_logins": 0, "locked_until": None, "last_seen": date.today().isoformat()}})
     login_session(user)
     return jsonify(public(user))
 
@@ -467,6 +495,9 @@ def me():
     u = current_user()
     if not u:
         return unauthorized()
+    today = date.today().isoformat()
+    if u.get("last_seen") != today:
+        users.update_one({"_id": u["_id"]}, {"$set": {"last_seen": today}})
     return jsonify(public(u))
 
 
@@ -547,6 +578,21 @@ def get_progress():
     return jsonify(out)
 
 
+def parse_day(v):
+    try:
+        return date.fromisoformat(str(v))
+    except (TypeError, ValueError):
+        return None
+
+
+def activity_date(v):
+    """The calendar day a tick belongs to (sent by the phone, so offline ticks keep their real day)."""
+    d, today = parse_day(v), date.today()
+    if d is None or d > today + timedelta(days=1) or d < today - timedelta(days=14):
+        d = today
+    return d.isoformat()
+
+
 @app.put("/api/progress/<int:week>/<int:day>/<int:idx>")
 def set_progress(week, day, idx):
     u = current_user()
@@ -555,13 +601,30 @@ def set_progress(week, day, idx):
     if not valid(week, day, idx):
         return {"error": "bad range"}, 400
     body = json_body() or {}
+    want = bool(body.get("done"))
     pid = u["profile_id"]
-    field = f"done.{day}-{idx}"
+    key = f"{day}-{idx}"
+    field = f"done.{key}"
+    doc_id = f"{pid}:{week}"
+    cur = user_progress.find_one({"_id": doc_id})
+    already = bool(cur and key in cur.get("done", {}))
     base = {"user": pid, "week": week, "updated": utcnow()}
-    if body.get("done"):
-        user_progress.update_one({"_id": f"{pid}:{week}"}, {"$set": {**base, field: True}}, upsert=True)
+    if want:
+        user_progress.update_one({"_id": doc_id}, {"$set": {**base, field: True}}, upsert=True)
     else:
-        user_progress.update_one({"_id": f"{pid}:{week}"}, {"$set": base, "$unset": {field: ""}}, upsert=True)
+        user_progress.update_one({"_id": doc_id}, {"$set": base, "$unset": {field: ""}}, upsert=True)
+    if want != already:  # only real changes count towards workout days
+        aid = f"{pid}:{activity_date(body.get('date'))}"
+        if want:
+            activity.update_one({"_id": aid}, {"$set": {"user": pid, "date": aid.split(":", 1)[1]}, "$inc": {"n": 1}}, upsert=True)
+        else:
+            a = activity.find_one({"_id": aid})
+            if a:
+                n = a.get("n", 0) - 1
+                if n <= 0:
+                    activity.delete_one({"_id": aid})
+                else:
+                    activity.update_one({"_id": aid}, {"$set": {"n": n}})
     return {"ok": True}
 
 
@@ -574,6 +637,246 @@ def clear_week(week):
         return {"error": "bad range"}, 400
     user_progress.delete_one({"_id": f"{u['profile_id']}:{week}"})
     return {"ok": True}
+
+
+# ---------------- streaks, goals, measurements ----------------
+def week_start(d):
+    return d - timedelta(days=d.weekday())  # weeks run Monday to Sunday
+
+
+@app.get("/api/stats")
+def stats():
+    """Workout days, weekly goal and streaks. 'today' comes from the phone so time zones do not matter."""
+    u = current_user()
+    if not u:
+        return unauthorized()
+    real = date.today()
+    today = parse_day(request.args.get("today"))
+    if today is None or abs((today - real).days) > 1:
+        today = real
+    pid, goal = u["profile_id"], u.get("weekly_goal", 4)
+    docs = [a for a in activity.find({"user": pid}) if a.get("n", 0) > 0]
+    per_day = {a["date"]: a["n"] for a in docs}
+    days = sorted(per_day)
+    wk_days, wk_ex = {}, {}
+    for ds in days:
+        ws = week_start(date.fromisoformat(ds)).isoformat()
+        wk_days[ws] = wk_days.get(ws, 0) + 1
+        wk_ex[ws] = wk_ex.get(ws, 0) + per_day[ds]
+
+    def met(ws):
+        return wk_days.get(ws.isoformat(), 0) >= goal
+
+    cur_ws = week_start(today)
+    streak, w = 0, cur_ws
+    if met(w):
+        streak = 1
+    w -= timedelta(days=7)  # the running week never breaks a streak, it only adds to it once the goal is met
+    while met(w):
+        streak += 1
+        w -= timedelta(days=7)
+    best = run = 0
+    if days:
+        w = week_start(date.fromisoformat(days[0]))
+        while w <= cur_ws:
+            run = run + 1 if met(w) else 0
+            best = max(best, run)
+            w += timedelta(days=7)
+    dayset = set(days)
+    d = today if today.isoformat() in dayset else today - timedelta(days=1)
+    streak_days = 0
+    while d.isoformat() in dayset:
+        streak_days += 1
+        d -= timedelta(days=1)
+    cur = cur_ws.isoformat()
+    week_flags = [(cur_ws + timedelta(days=i)).isoformat() in dayset for i in range(7)]
+    weeks = [{"start": k, "active_days": wk_days[k], "exercises": wk_ex[k]} for k in sorted(wk_days)][-52:]
+    return jsonify({
+        "weekly_goal": goal,
+        "today": today.isoformat(),
+        "week": {"start": cur, "end": (cur_ws + timedelta(days=6)).isoformat(), "active_days": wk_days.get(cur, 0),
+                 "exercises": wk_ex.get(cur, 0), "goal": goal, "met": wk_days.get(cur, 0) >= goal, "days": week_flags},
+        "streak_weeks": streak,
+        "best_streak_weeks": best,
+        "streak_days": streak_days,
+        "total_active_days": len(days),
+        "best_week_days": max(wk_days.values()) if wk_days else 0,
+        "weeks": weeks,
+    })
+
+
+@app.post("/api/settings")
+def settings():
+    u = current_user()
+    if not u:
+        return unauthorized()
+    data = json_body()
+    if data is None:
+        return {"error": "JSON body required"}, 400
+    upd = {}
+    if "weekly_goal" in data:
+        wg = data["weekly_goal"]
+        if isinstance(wg, bool) or not isinstance(wg, int) or not 1 <= wg <= 7:
+            return {"errors": {"weekly_goal": "Choose between 1 and 7 workout days."}}, 400
+        upd["weekly_goal"] = wg
+    if "onboarded" in data:
+        upd["onboarded"] = bool(data["onboarded"])
+    if upd:
+        users.update_one({"_id": u["_id"]}, {"$set": {**upd, "updated": utcnow()}})
+    return jsonify(public(users.find_one({"_id": u["_id"]})))
+
+
+@app.post("/api/goal")
+def set_goal():
+    u = current_user()
+    if not u:
+        return unauthorized()
+    data = json_body()
+    if data is None:
+        return {"error": "JSON body required"}, 400
+    raw = data.get("goal_weight_kg")
+    gw = to_num(raw, 30, 300)
+    if raw not in (None, "") and gw is None:
+        return {"errors": {"goal_weight_kg": "Goal weight must be 30-300 kg."}}, 400
+    if gw is not None and gw < min_goal_weight(u["height_cm"]):
+        return {"errors": {"goal_weight_kg": goal_too_low_msg(u["height_cm"])}}, 400
+    users.update_one({"_id": u["_id"]}, {"$set": {"goal_weight_kg": gw, "updated": utcnow()}})
+    return jsonify(public(users.find_one({"_id": u["_id"]})))
+
+
+M_RANGES = {"waist": (40, 200), "thigh": (20, 120), "chest": (50, 200)}
+
+
+@app.post("/api/measurements")
+def add_measurement():
+    u = current_user()
+    if not u:
+        return unauthorized()
+    data = json_body()
+    if data is None:
+        return {"error": "JSON body required"}, 400
+    d = parse_day(data.get("date") or date.today().isoformat())
+    if d is None or d > date.today() + timedelta(days=1) or d < date.today() - timedelta(days=3650):
+        return {"errors": {"date": "Enter a valid date that is not in the future."}}, 400
+    vals, errors = {}, {}
+    for key, (lo, hi) in M_RANGES.items():
+        raw = data.get(key)
+        if raw in (None, ""):
+            continue
+        v = to_num(raw, lo, hi)
+        if v is None:
+            errors[key] = f"{key.capitalize()} must be {lo}-{hi} cm."
+        else:
+            vals[key] = v
+    if not errors and not vals:
+        errors["general"] = "Enter at least one measurement."
+    if errors:
+        return {"errors": errors}, 400
+    log = list(u.get("measurements", []))
+    iso = d.isoformat()
+    entry = next((e for e in log if e["date"] == iso), None)
+    if entry:
+        entry.update(vals)
+    else:
+        log.append({"date": iso, **vals})
+    log.sort(key=lambda e: e["date"])
+    users.update_one({"_id": u["_id"]}, {"$set": {"measurements": log[-300:], "updated": utcnow()}})
+    return jsonify(public(users.find_one({"_id": u["_id"]})))
+
+
+# ---------------- your data: export and delete ----------------
+def csv_safe(v):
+    """Stop spreadsheet apps from treating text as a formula."""
+    if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + v
+    return v
+
+
+@app.get("/api/export")
+def export_data():
+    u = current_user()
+    if not u:
+        return unauthorized()
+    pid = u["profile_id"]
+    p = public(u)
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(["section", "date", "key", "value"])
+    for key in ("profile_id", "name", "email", "mobile", "gender", "dob", "height_cm", "weight_kg", "goal_weight_kg",
+                "activity", "diet", "goal", "notes", "weekly_goal", "member_since"):
+        w.writerow(["profile", "", key, csv_safe(p.get(key, ""))])
+    for e in u.get("weight_log", []):
+        w.writerow(["weight", e["date"], "kg", e["kg"]])
+    for e in u.get("measurements", []):
+        for key in M_RANGES:
+            if key in e:
+                w.writerow(["measurement", e["date"], key + "_cm", e[key]])
+    for a in sorted(activity.find({"user": pid}), key=lambda a: a["date"]):
+        w.writerow(["workout_day", a["date"], "exercises_ticked", a.get("n", 0)])
+    names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    for doc in sorted(user_progress.find({"user": pid}), key=lambda d: d["week"]):
+        for key in sorted(doc.get("done", {})):
+            day, idx = key.split("-")
+            w.writerow(["workout_tick", "", f"week{doc['week']}_{names[int(day)]}_exercise{int(idx) + 1}", "done"])
+    return Response(out.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="sweatfitlog-{pid}.csv"'})
+
+
+@app.delete("/api/me")
+def delete_account():
+    u = current_user()
+    if not u:
+        return unauthorized()
+    data = json_body()
+    if data is None:
+        return {"error": "JSON body required"}, 400
+    msg = lock_message(u)
+    if msg:
+        return {"error": msg}, 429
+    if not check_password_hash(u["password_hash"], str(data.get("password") or "")):
+        register_failure(u)
+        return {"errors": {"password": "Password is incorrect."}}, 400
+    pid = u["profile_id"]
+    user_progress.delete_many({"user": pid})
+    activity.delete_many({"user": pid})
+    users.delete_one({"_id": u["_id"]})
+    session.clear()
+    return {"ok": True}
+
+
+# ---------------- simple retention analytics (for you, not for users) ----------------
+@app.get("/api/admin/stats")
+def admin_stats():
+    """Send header X-Admin-Key: <ADMIN_KEY>. Returns 404 until the ADMIN_KEY environment variable is set."""
+    key = os.environ.get("ADMIN_KEY", "")
+    if not key:
+        return {"error": "not found"}, 404
+    if not hmac.compare_digest(request.headers.get("X-Admin-Key", "").encode(), key.encode()):
+        return {"error": "unauthorized"}, 401
+    today = date.today()
+    iso = lambda n: (today - timedelta(days=n)).isoformat()
+    since = lambda n: utcnow() - timedelta(days=n)
+    recent = list(activity.find({"date": {"$gte": iso(6)}}))
+    users7 = {a["user"] for a in recent}
+    by_day = {}
+    for usr in users.find({"created": {"$gte": since(14)}}, {"created": 1}):
+        k = usr["created"].date().isoformat()
+        by_day[k] = by_day.get(k, 0) + 1
+    return jsonify({
+        "date": today.isoformat(),
+        "total_users": users.count_documents({}),
+        "signups_last_7_days": users.count_documents({"created": {"$gte": since(7)}}),
+        "signups_last_30_days": users.count_documents({"created": {"$gte": since(30)}}),
+        "daily_active_users": users.count_documents({"last_seen": {"$gte": iso(0)}}),
+        "weekly_active_users": users.count_documents({"last_seen": {"$gte": iso(6)}}),
+        "monthly_active_users": users.count_documents({"last_seen": {"$gte": iso(29)}}),
+        "users_who_worked_out_last_7_days": len(users7),
+        "workout_days_last_7_days": len(recent),
+        "avg_workout_days_per_active_user": round(len(recent) / len(users7), 2) if users7 else 0,
+        "exercises_ticked_last_7_days": sum(a.get("n", 0) for a in recent),
+        "signups_by_day_last_14_days": dict(sorted(by_day.items())),
+        "note": "Active = opened the app. Worked out = ticked at least one exercise.",
+    })
 
 
 if __name__ == "__main__":
