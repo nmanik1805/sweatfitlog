@@ -704,6 +704,7 @@ def stats():
         "total_active_days": len(days),
         "best_week_days": max(wk_days.values()) if wk_days else 0,
         "weeks": weeks,
+        "daily": [{"date": ds, "n": per_day[ds]} for ds in days][-400:],   # one row per workout day, for the history screen
     })
 
 

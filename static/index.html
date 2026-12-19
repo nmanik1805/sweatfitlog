@@ -162,6 +162,24 @@ a.btn{text-align:center;text-decoration:none}
 .srow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:.8rem}
 .srow b{display:block;font-size:.85rem}
 .srow span{color:var(--muted)}
+.tblock{flex:0 0 100%}
+.slist{padding:2px 12px 10px;font-size:.74rem;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.hrow{border-top:1px solid var(--line);padding:8px 0;font-size:.8rem}
+.hrow.on .hhead b{color:var(--ok)}
+.hhead{display:flex;justify-content:space-between;gap:8px}
+.hhead span{color:var(--muted)}
+.hline{color:var(--muted);font-size:.74rem;padding-left:8px}
+.hex{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.hchip{border:1px solid var(--line);border-radius:99px;padding:3px 9px;font-size:.72rem;color:var(--muted)}
+.hchip.on{background:var(--okbg);border-color:var(--ok);color:var(--text)}
+.runtext{cursor:pointer;flex:1}
+.runtext small{display:block;font-size:.65rem;color:var(--muted);font-weight:400}
+.runfull{position:fixed;inset:0;z-index:55;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.rfbar{display:flex;justify-content:flex-end;padding:12px 14px}
+.rfbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:0 20px 40px;text-align:center}
+.rfclock{font-size:4.6rem;font-weight:800;letter-spacing:.04em;line-height:1.1;margin:10px 0}
+.rfstop{width:100%;max-width:340px;padding:18px;font-size:1.2rem;margin-top:22px}
+.rflist{font-size:.8rem;color:var(--muted);min-height:1em}
 </style>
 </head>
 <body>
@@ -322,6 +340,24 @@ a.btn{text-align:center;text-decoration:none}
         <label class="chk"><input type="checkbox" id="shareWeight"> Include my weight change on the picture</label>
       </div>
 
+      <div class="card" id="histCard">
+        <div class="weekrow">
+          <button id="hPrev" type="button" aria-label="Earlier week">&#8592;</button>
+          <div class="weektitle"><b id="hTitle">This week</b><div class="pct" id="hRange"></div></div>
+          <button id="hNext" type="button" aria-label="Later week">&#8594;</button>
+        </div>
+        <div class="stat">
+          <div><b id="hDays">-</b><span>Workout days</span></div>
+          <div><b id="hEx">-</b><span>Exercises</span></div>
+          <div><b id="hTime">-</b><span>Active time</span></div>
+        </div>
+        <div class="kv"><span>Steps &amp; walks</span><b id="hSteps">-</b></div>
+        <div class="kv"><span>Weight change</span><b id="hWeight">-</b></div>
+        <div class="kv"><span>Weekly goal</span><b id="hGoal">-</b></div>
+        <div id="hRows"></div>
+        <div class="hint" id="hEmpty"></div>
+      </div>
+
       <div class="card">
         <h2>Goals</h2>
         <label class="f" for="g_week">Workout days per week</label>
@@ -354,15 +390,21 @@ a.btn{text-align:center;text-decoration:none}
         <div class="hint">Bars are weeks 1-12. Blue is the week selected in Workouts.</div>
       </div>
       <div class="card">
-        <h2>Selected week by day</h2>
-        <div id="dDayBars"></div>
+        <div class="weekrow">
+          <button id="dPrev" type="button" aria-label="Previous plan week">&#8592;</button>
+          <div class="weektitle"><b id="dWeekTitle">Plan week 1</b><div class="pct">Same week as in Workouts</div></div>
+          <button id="dNext" type="button" aria-label="Next plan week">&#8594;</button>
+        </div>
+        <div id="dDayBars" style="margin-top:8px"></div>
+        <h2 style="margin-top:14px">What you did</h2>
+        <div id="dDetail"></div>
       </div>
 
       <div class="card">
         <div class="dayhead"><h2>Active time</h2><span class="pct" id="atRange"></span></div>
         <div class="stat">
           <div><b id="atTotal">-</b><span>This week</span></div>
-          <div><b id="atWalk">-</b><span>Walking</span></div>
+          <div><b id="atWalk">-</b><span>Steps &amp; walks</span></div>
           <div><b id="atCount">-</b><span>Timed</span></div>
         </div>
         <div id="atBars"></div>
@@ -558,8 +600,21 @@ a.btn{text-align:center;text-decoration:none}
   </div>
 </div>
 
+<div class="runfull" id="runFull" hidden>
+  <div class="rfbar"><button class="btn secondary small" id="rfMin" type="button">Minimize</button></div>
+  <div class="rfbody">
+    <div class="hint" id="rfSub"></div>
+    <h2 id="rfName" style="font-size:1.6rem;margin:6px 0 0"></h2>
+    <div class="rfclock" id="rfClock">00:00</div>
+    <div class="hint" id="rfStart"></div>
+    <div class="rflist" id="rfList"></div>
+    <button class="btn danger rfstop" id="rfStop" type="button">Stop</button>
+    <button class="link" id="rfCancel" type="button">Discard</button>
+  </div>
+</div>
+
 <div class="runbar" id="runBar" hidden>
-  <div class="runtext"><b id="runName"></b><span id="runClock">00:00</span></div>
+  <div class="runtext" id="runOpen" role="button" tabindex="0"><b id="runName"></b><span id="runClock">00:00</span><small>Tap to open full screen</small></div>
   <div class="runbtns">
     <button class="btn danger" id="runStop" type="button">Stop</button>
     <button class="link" id="runCancel" type="button">Discard</button>
@@ -575,13 +630,13 @@ a.btn{text-align:center;text-decoration:none}
 
 <script>
 var DAYS=[
-{d:"Mon",f:"Lower body + core",ex:[["Bodyweight squats","3 x 15","/static/exercises/mon-bodyweight-squats.webp"],["Reverse lunges","3 x 10 per leg","/static/exercises/mon-reverse-lunges.webp"],["Glute bridges","3 x 15","/static/exercises/mon-glute-bridges.webp"],["Plank","3 x 30-45 sec","/static/exercises/mon-plank.webp"],["Lying leg raises","3 x 12","/static/exercises/mon-lying-leg-raises.webp"],["Walking","20-30 min",""]]},
-{d:"Tue",f:"Cardio + thigh finisher",ex:[["Brisk walk or jog (incline if possible)","30 min","/static/exercises/tue-brisk-walk.webp"],["Reverse lunges","2 x 12 per leg","/static/exercises/tue-reverse-lunges.webp"],["Squat pulses","2 x 20","/static/exercises/tue-squat-pulses.webp"],["Side lunges","2 x 10 per side","/static/exercises/tue-side-lunges.webp"],["Walking","20-30 min",""]]},
-{d:"Wed",f:"Upper body",ex:[["Push-ups (knees if needed)","3 x 10-15","/static/exercises/wed-push-ups.webp"],["Pike push-ups","3 x 8-10","/static/exercises/wed-pike-push-ups.webp"],["Table or backpack rows","3 x 12","/static/exercises/wed-table-or-backpack-rows.webp"],["Chair dips","3 x 10-12","/static/exercises/wed-chair-dips.webp"],["Superman hold","3 x 20-30 sec","/static/exercises/wed-superman-hold.webp"],["Dead bug","3 x 10 per side","/static/exercises/wed-dead-bug.webp"],["Walking","20-30 min",""]]},
-{d:"Thu",f:"Active rest",ex:[["Steps","8,000-10,000","/static/exercises/thu-steps.webp"],["Light stretching","10 min","/static/exercises/thu-light-stretching.webp"],["Walking","20-30 min",""]]},
-{d:"Fri",f:"Thigh + glute focus",ex:[["Bulgarian split squats","3 x 8-10 per leg","/static/exercises/fri-bulgarian-split-squats.webp"],["Step-ups on a sturdy chair","3 x 10-12 per leg","/static/exercises/fri-step-ups.webp"],["Sumo squats (loaded backpack)","3 x 15","/static/exercises/fri-sumo-squats.webp"],["Single-leg glute bridges","3 x 10-12 per leg","/static/exercises/fri-single-leg-glute-bridges.webp"],["Wall sit","3 x 30-45 sec","/static/exercises/fri-wall-sit.webp"],["Standing calf raises","3 x 20","/static/exercises/fri-standing-calf-raises.webp"],["Walking","20-30 min",""]]},
-{d:"Sat",f:"Leg-focused HIIT",ex:[["Jumping jacks","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-jumping-jacks.webp"],["Squat jumps","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-squat-jumps.webp"],["High knees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-high-knees.webp"],["Mountain climbers","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-mountain-climbers.webp"],["Skater hops","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-skater-hops.webp"],["Step-back burpees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-step-back-burpees.webp"],["Walking","20-30 min",""]]},
-{d:"Sun",f:"Rest",ex:[["Easy walk with the family","Any pace",""],["Walking","20-30 min",""]]}
+{d:"Mon",f:"Lower body + core",ex:[["Bodyweight squats","3 x 15","/static/exercises/mon-bodyweight-squats.webp"],["Reverse lunges","3 x 10 per leg","/static/exercises/mon-reverse-lunges.webp"],["Glute bridges","3 x 15","/static/exercises/mon-glute-bridges.webp"],["Plank","3 x 30-45 sec","/static/exercises/mon-plank.webp"],["Lying leg raises","3 x 12","/static/exercises/mon-lying-leg-raises.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
+{d:"Tue",f:"Cardio + thigh finisher",ex:[["Brisk walk or jog (incline if possible)","30 min","/static/exercises/tue-brisk-walk.webp"],["Reverse lunges","2 x 12 per leg","/static/exercises/tue-reverse-lunges.webp"],["Squat pulses","2 x 20","/static/exercises/tue-squat-pulses.webp"],["Side lunges","2 x 10 per side","/static/exercises/tue-side-lunges.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
+{d:"Wed",f:"Upper body",ex:[["Push-ups (knees if needed)","3 x 10-15","/static/exercises/wed-push-ups.webp"],["Pike push-ups","3 x 8-10","/static/exercises/wed-pike-push-ups.webp"],["Table or backpack rows","3 x 12","/static/exercises/wed-table-or-backpack-rows.webp"],["Chair dips","3 x 10-12","/static/exercises/wed-chair-dips.webp"],["Superman hold","3 x 20-30 sec","/static/exercises/wed-superman-hold.webp"],["Dead bug","3 x 10 per side","/static/exercises/wed-dead-bug.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
+{d:"Thu",f:"Active rest",ex:[["Steps","8,000-10,000","/static/exercises/thu-steps.webp"],["Light stretching","10 min","/static/exercises/thu-light-stretching.webp"]]},
+{d:"Fri",f:"Thigh + glute focus",ex:[["Bulgarian split squats","3 x 8-10 per leg","/static/exercises/fri-bulgarian-split-squats.webp"],["Step-ups on a sturdy chair","3 x 10-12 per leg","/static/exercises/fri-step-ups.webp"],["Sumo squats (loaded backpack)","3 x 15","/static/exercises/fri-sumo-squats.webp"],["Single-leg glute bridges","3 x 10-12 per leg","/static/exercises/fri-single-leg-glute-bridges.webp"],["Wall sit","3 x 30-45 sec","/static/exercises/fri-wall-sit.webp"],["Standing calf raises","3 x 20","/static/exercises/fri-standing-calf-raises.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
+{d:"Sat",f:"Leg-focused HIIT",ex:[["Jumping jacks","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-jumping-jacks.webp"],["Squat jumps","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-squat-jumps.webp"],["High knees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-high-knees.webp"],["Mountain climbers","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-mountain-climbers.webp"],["Skater hops","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-skater-hops.webp"],["Step-back burpees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-step-back-burpees.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
+{d:"Sun",f:"Rest",ex:[["Easy walk with the family","Any pace",""],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]}
 ];
 var WEEKS=12, LASTKEY="sfl.last";
 var me=null, loggedIn=false, flushing=false, section="work", stats=null, mSel="waist", statsTimer=null;
@@ -936,10 +991,10 @@ function pull(){
 function k(w,d,i){return w+"-"+d+"-"+i;}
 function dayCount(w,d){var n=0,t=DAYS[d].ex.length;for(var i=0;i<t;i++)if(state.done[k(w,d,i)])n++;return [n,t];}
 function weekCount(w){var n=0,t=0;for(var d=0;d<7;d++){var c=dayCount(w,d);n+=c[0];t+=c[1];}return [n,t];}
-function setDone(w,d,i,v){
+function setDone(w,d,i,v,dt){
   if(v)state.done[k(w,d,i)]=true;else delete state.done[k(w,d,i)];
   state.pending=state.pending.filter(function(p){return !(p.w===w&&p.d===d&&p.i===i);});
-  state.pending.push({w:w,d:d,i:i,v:v,date:todayLocal()});
+  state.pending.push({w:w,d:d,i:i,v:v,date:dt||todayLocal()});
 }
 
 function render(){
@@ -1018,13 +1073,14 @@ function openHow(e){
 function hideHow(){$("modal").hidden=true;}
 function closeHow(){if(!backNav("modal"))hideHow();}
 $("mclose").onclick=closeHow;
-document.addEventListener("keydown",function(ev){if(ev.key==="Escape"){hideConfirm();closeHow();closePrivacy();toggleMenu(false);}});
+document.addEventListener("keydown",function(ev){if(ev.key==="Escape"){hideConfirm();closeHow();closePrivacy();closeRunFull();toggleMenu(false);}});
 window.addEventListener("popstate",function(){
   var atRoot=!!(history.state&&history.state.o==="root");
   function rearm(){if(atRoot)pushNav("home");}
   if(!$("confirm").hidden){hideConfirm();rearm();return;}
   if(!$("onboard").hidden){rearm();return;}                                  // the welcome steps ignore Back
   if(!$("privacy").hidden){hidePrivacy();rearm();return;}
+  if(!$("runFull").hidden){hideRunFull();rearm();return;}                   // Back minimizes the full-screen timer
   if(!$("modal").hidden){hideHow();rearm();return;}                          // Back closes the image
   if(!loggedIn){
     if(!$("resetForm").hidden){selectTab(true);rearm();return;}
@@ -1237,7 +1293,7 @@ function renderDash(){
     row.children[2].textContent=c[0]+"/"+c[1];
     box.appendChild(row);
   });
-  renderThisWeek();renderGoals();renderWeightDash();renderMeasures();renderBests();renderActive();
+  renderThisWeek();renderGoals();renderWeightDash();renderMeasures();renderBests();renderActive();renderHistory();renderPlanDetail();
 }
 
 function renderWeightDash(){
@@ -1484,9 +1540,10 @@ function indexSess(){
   sessIdx={};
   sess.list.forEach(function(s){
     var key=s.week+"-"+s.day+"-"+s.idx,x=sessIdx[key];
-    if(!x)x=sessIdx[key]={total:0,n:0,last:null};
-    x.total+=s.seconds;x.n++;if(!x.last||s.start>x.last.start)x.last=s;
+    if(!x)x=sessIdx[key]={total:0,n:0,last:null,list:[]};
+    x.total+=s.seconds;x.n++;x.list.push(s);if(!x.last||s.start>x.last.start)x.last=s;
   });
+  Object.keys(sessIdx).forEach(function(key){sessIdx[key].list.sort(function(a,b){return a.start<b.start?-1:1;});});
 }
 function newId(){
   var a="";
@@ -1498,25 +1555,42 @@ function fmtDur(s){s=Math.round(s);var h=Math.floor(s/3600),m=Math.floor(s%3600/
 function fmtStopwatch(s){var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+":"+z2(m):z2(m))+":"+z2(x);}
 function refreshView(){if(section==="work")render();else if(section==="dash")renderDash();}
 
+function partOfDay(x){var h=new Date(x).getHours();return h<12?"Morning":(h<17?"Afternoon":"Evening");}
 function buildTRow(w,d,i,e){
+  var blk=document.createElement("div");blk.className="tblock";
   var row=document.createElement("div");row.className="trow";
   var btn=document.createElement("button");btn.type="button";
   var info=document.createElement("span");info.className="tinfo";
+  var s=sessIdx[k(w,d,i)];
   if(run&&run.w===w&&run.d===d&&run.i===i){
     btn.className="tbtn stop";btn.textContent="Stop";btn.onclick=function(){stopExercise();};
     info.className="tinfo runclock";
     info.textContent="Started "+fmtTime(run.startMs)+" \u00B7 running "+fmtDur((Date.now()-run.startMs)/1000);
   }else{
     btn.className="tbtn";btn.textContent="Start";btn.onclick=function(){startExercise(w,d,i,e[0]);};
-    var s=sessIdx[k(w,d,i)];
-    info.textContent=s?"Last "+fmtTime(s.last.start)+" - "+fmtTime(s.last.end)+" \u00B7 "+fmtDur(s.last.seconds)+(s.n>1?" \u00B7 "+s.n+" sessions, total "+fmtDur(s.total):""):"Not timed yet";
+    info.textContent=s?s.n+" session"+(s.n>1?"s":"")+" \u00B7 total "+fmtDur(s.total):"Not timed yet";
   }
-  row.appendChild(btn);row.appendChild(info);return row;
+  row.appendChild(btn);row.appendChild(info);blk.appendChild(row);
+  if(s){
+    var list=document.createElement("div");list.className="slist";
+    s.list.slice(-5).forEach(function(x){
+      var ln=document.createElement("div");
+      ln.textContent=partOfDay(x.start)+" "+fmtTime(x.start)+" - "+fmtTime(x.end)+" \u00B7 "+fmtDur(x.seconds)+(x.date!==todayLocal()?" \u00B7 "+fmtDate(x.date):"");
+      list.appendChild(ln);
+    });
+    blk.appendChild(list);
+  }
+  return blk;
 }
 function startExercise(w,d,i,name){
   if(run)stopExercise();                                     // starting another exercise saves the one that was running
   run={w:w,d:d,i:i,name:name,startMs:Date.now(),date:todayLocal()};
   saveRun();updateRunUI();refreshView();
+}
+function commitSession(s){
+  sess.list.push(s);sortSess();sess.queue.push(s);saveSess();indexSess();
+  if(!state.done[k(s.week,s.day,s.idx)]){setDone(s.week,s.day,s.idx,true,s.date);save();}   // a timed exercise also ticks it
+  flush().then(scheduleStats);
 }
 function stopExercise(){
   if(!run)return;
@@ -1525,26 +1599,44 @@ function stopExercise(){
   if(secs<5){toast("That was too short to save, so the timing was discarded.");}
   else if(secs>21600){toast("That timer ran for more than 6 hours, so it was not saved.");}
   else{
-    var s={id:newId(),week:r.w,day:r.d,idx:r.i,name:r.name,start:new Date(r.startMs).toISOString(),end:new Date(endMs).toISOString(),seconds:secs,date:r.date};
-    sess.list.push(s);sortSess();sess.queue.push(s);saveSess();indexSess();
-    if(!state.done[k(r.w,r.d,r.i)]){setDone(r.w,r.d,r.i,true);save();}   // finishing a timed exercise also ticks it
+    commitSession({id:newId(),week:r.w,day:r.d,idx:r.i,name:r.name,start:new Date(r.startMs).toISOString(),end:new Date(endMs).toISOString(),seconds:secs,date:r.date});
     toast(r.name+": "+fmtDur(secs)+" saved");
-    flush().then(scheduleStats);
   }
   updateRunUI();refreshView();setStatus();
 }
 function cancelExercise(){if(!run)return;run=null;saveRun();updateRunUI();refreshView();toast("Timer discarded.");}
 function updateRunUI(){
   var bar=$("runBar");
-  if(!run||!loggedIn){bar.hidden=true;document.body.style.paddingBottom="";return;}
+  if(!run||!loggedIn){bar.hidden=true;document.body.style.paddingBottom="";if(!$("runFull").hidden)closeRunFull();return;}
   bar.hidden=false;document.body.style.paddingBottom="84px";
   $("runName").textContent=run.name+" (Week "+run.w+", "+DAYS[run.d].d+")";
+  if(!$("runFull").hidden)fillRunFull();
   tickRun();
 }
+function fillRunFull(){
+  if(!run)return;
+  $("rfName").textContent=run.name;
+  $("rfSub").textContent="Week "+run.w+" \u00B7 "+DAYS[run.d].d;
+  $("rfStart").textContent="Started at "+fmtTime(run.startMs);
+  var t=sessIdx[run.w+"-"+run.d+"-"+run.i],box=$("rfList");box.innerHTML="";
+  if(t){
+    var h=document.createElement("div");h.textContent="Earlier sessions: "+t.n+" \u00B7 total "+fmtDur(t.total);box.appendChild(h);
+    t.list.slice(-4).forEach(function(x){
+      var ln=document.createElement("div");ln.textContent=partOfDay(x.start)+" "+fmtTime(x.start)+" - "+fmtTime(x.end)+" \u00B7 "+fmtDur(x.seconds);box.appendChild(ln);
+    });
+  }
+}
+function openRunFull(){if(!run||!$("runFull").hidden)return;fillRunFull();tickRun();$("runFull").hidden=false;pushNav("runfull");}
+function hideRunFull(){$("runFull").hidden=true;}
+function closeRunFull(){if(!backNav("runfull"))hideRunFull();}
+$("runOpen").onclick=openRunFull;
+$("rfMin").onclick=closeRunFull;
+$("rfStop").onclick=function(){stopExercise();};
+$("rfCancel").onclick=cancelExercise;
 function tickRun(){
   if(!run)return;
   var el=Math.max(0,Math.round((Date.now()-run.startMs)/1000));
-  $("runClock").textContent=fmtStopwatch(el);
+  $("runClock").textContent=fmtStopwatch(el);$("rfClock").textContent=fmtStopwatch(el);
   Array.prototype.forEach.call(document.querySelectorAll(".runclock"),function(n){n.textContent="Started "+fmtTime(run.startMs)+" \u00B7 running "+fmtDur(el);});
 }
 
@@ -1588,7 +1680,7 @@ function renderActive(){
     var di=Math.round((Date.parse(s.date+"T00:00:00Z")-Date.parse(ws+"T00:00:00Z"))/86400000);
     if(di<0||di>6)return;
     per[di]+=s.seconds;total+=s.seconds;n++;
-    if(/walk/i.test(s.name))walk+=s.seconds;
+    if(/walk|step/i.test(s.name))walk+=s.seconds;
   });
   $("atTotal").textContent=total?fmtDur(total):"-";
   $("twTime").textContent=total?fmtDur(total):"-";
@@ -1618,6 +1710,78 @@ function renderActive(){
     row.appendChild(left);row.appendChild(del);box.appendChild(row);
   });
 }
+
+/* ---------- history: any past calendar week, and the plan week's exercises ---------- */
+var hOff=0;
+function calWeekStart(off){return addDays(addDays(todayLocal(),-((new Date().getDay()+6)%7)),-7*off);}
+function weekWeightChange(ws,we){
+  var log=me.weight_log||[],before=null,inWeek=[];
+  log.forEach(function(e){if(e.date<ws)before=e;else if(e.date<=we)inWeek.push(e);});
+  if(!inWeek.length)return null;
+  var last=inWeek[inWeek.length-1];
+  if(before)return r1(last.kg-before.kg);
+  return inWeek.length>1?r1(last.kg-inWeek[0].kg):null;
+}
+function renderHistory(){
+  if(!me)return;
+  var ws=calWeekStart(hOff),we=addDays(ws,6);
+  $("hTitle").textContent=hOff===0?"This week":(hOff===1?"Last week":hOff+" weeks ago");
+  $("hRange").textContent=fmtDate(ws)+" - "+fmtDate(we);
+  $("hNext").disabled=hOff===0;$("hPrev").disabled=hOff>=51;
+  var daily={};((stats&&stats.daily)||[]).forEach(function(e){daily[e.date]=e.n;});
+  var box=$("hRows");box.innerHTML="";
+  var days=0,ex=0,time=0,steps=0;
+  for(var i=0;i<7;i++){
+    var date=addDays(ws,i),n=daily[date]||0;
+    var ss=sess.list.filter(function(s){return s.date===date;}).sort(function(a,b){return a.start<b.start?-1:1;});
+    if(n>0)days++;
+    ex+=n;
+    ss.forEach(function(s){time+=s.seconds;if(/walk|step/i.test(s.name))steps+=s.seconds;});
+    var row=document.createElement("div");row.className="hrow"+(n>0?" on":"");
+    var head=document.createElement("div");head.className="hhead";
+    var l=document.createElement("b");l.textContent=DAYS[i].d+" "+fmtDate(date);
+    var r=document.createElement("span");r.textContent=n?n+" exercise"+(n>1?"s":""):(ss.length?"timed only":"No workout");
+    head.appendChild(l);head.appendChild(r);row.appendChild(head);
+    ss.forEach(function(s){
+      var ln=document.createElement("div");ln.className="hline";
+      ln.textContent=s.name+" \u00B7 "+fmtTime(s.start)+" - "+fmtTime(s.end)+" \u00B7 "+fmtDur(s.seconds);
+      row.appendChild(ln);
+    });
+    box.appendChild(row);
+  }
+  var goal=me.weekly_goal||4;
+  $("hDays").textContent=days;$("hEx").textContent=ex;
+  $("hTime").textContent=time?fmtDur(time):"-";$("hSteps").textContent=steps?fmtDur(steps):"-";
+  $("hGoal").textContent=days>=goal?"Reached ("+days+" of "+goal+" days)":days+" of "+goal+" days";
+  var wc=weekWeightChange(ws,we);
+  $("hWeight").textContent=wc===null?"-":(wc>0?"+":"")+wc+" kg";
+  $("hEmpty").textContent=!stats?"Connect to the internet to load your workout history.":(days===0&&!time?"No workouts were logged in this week.":"");
+}
+$("hPrev").onclick=function(){if(hOff<51){hOff++;renderHistory();}};
+$("hNext").onclick=function(){if(hOff>0){hOff--;renderHistory();}};
+
+function renderPlanDetail(){
+  $("dWeekTitle").textContent="Plan week "+state.week+" of "+WEEKS;
+  $("dPrev").disabled=state.week<=1;$("dNext").disabled=state.week>=WEEKS;
+  var box=$("dDetail");box.innerHTML="";
+  DAYS.forEach(function(day,d){
+    var c=dayCount(state.week,d),row=document.createElement("div");row.className="hrow"+(c[0]===c[1]?" on":"");
+    var head=document.createElement("div");head.className="hhead";
+    var l=document.createElement("b");l.textContent=day.d+" \u00B7 "+day.f;
+    var r=document.createElement("span");r.textContent=c[0]+"/"+c[1];
+    head.appendChild(l);head.appendChild(r);row.appendChild(head);
+    var chips=document.createElement("div");chips.className="hex";
+    day.ex.forEach(function(e,i){
+      var on=!!state.done[k(state.week,d,i)],t=sessIdx[k(state.week,d,i)],chip=document.createElement("span");
+      chip.className="hchip"+(on?" on":"");
+      chip.textContent=(on?"\u2713 ":"")+e[0]+(t?" ("+fmtDur(t.total)+")":"");
+      chips.appendChild(chip);
+    });
+    row.appendChild(chips);box.appendChild(row);
+  });
+}
+$("dPrev").onclick=function(){if(state.week>1){state.week--;save();renderDash();}};
+$("dNext").onclick=function(){if(state.week<WEEKS){state.week++;save();renderDash();}};
 
 /* ---------- one-time setup of the new controls ---------- */
 function initFeatures(){
