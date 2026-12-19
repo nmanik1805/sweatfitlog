@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <title>SweatFitLog</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1f6feb">
+<meta name="theme-color" content="#fc4c02">
 <link rel="manifest" href="/static/manifest.json">
 <link rel="icon" href="/static/icon-192.png">
 <link rel="apple-touch-icon" href="/static/icon-192.png">
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--text:#1d2530;--muted:#6b7685;--line:#e1e5ea;--accent:#1f6feb;--ok:#2e9e5b;--okbg:#e3f5ea;--track:#e6e9ee;
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2530;--muted:#6b7685;--line:#e1e5ea;--accent:#fc4c02;--ok:#2e9e5b;--okbg:#e3f5ea;--track:#e6e9ee;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--card:#1b212a;--text:#e8ecf1;--muted:#97a3b3;--line:#2a323d;--accent:#5b9dff;--ok:#4cc582;--okbg:#17352457;--track:#2a323d;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#12161c;--card:#1b212a;--text:#e8ecf1;--muted:#97a3b3;--line:#2a323d;--accent:#5b9dff;--ok:#4cc582;--okbg:#17352457;--track:#2a323d;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--card:#1b212a;--text:#e8ecf1;--muted:#97a3b3;--line:#2a323d;--accent:#ff7a3d;--ok:#4cc582;--okbg:#17352457;--track:#2a323d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12161c;--card:#1b212a;--text:#e8ecf1;--muted:#97a3b3;--line:#2a323d;--accent:#ff7a3d;--ok:#4cc582;--okbg:#17352457;--track:#2a323d;color-scheme:dark}
 *{box-sizing:border-box}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.4}
@@ -210,6 +210,51 @@ a.btn{text-align:center;text-decoration:none}
 .savebox{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
 .gpsbar{border-color:var(--ok)}
 .gpsbar.lifted{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+
+/* ===== Strava-style layout ===== */
+body.has-nav{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+body.has-nav.bar-r,body.has-nav.bar-g{padding-bottom:calc(152px + env(safe-area-inset-bottom,0px))}
+body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,0px))}
+.runbar{bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+.gpsbar.lifted{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+.toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+.botnav{position:fixed;left:0;right:0;bottom:0;z-index:48;display:flex;justify-content:space-around;align-items:flex-end;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
+.nb{flex:1;background:none;border:none;color:var(--muted);font:inherit;font-size:.68rem;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;cursor:pointer}
+.nb svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nb.on{color:var(--accent)}
+.nb.rec .recdot{width:48px;height:48px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;margin-top:-20px;box-shadow:0 4px 12px rgba(252,76,2,.45);border:3px solid var(--card)}
+.nb.rec .recdot svg{stroke:#fff;width:26px;height:26px}
+.brand{color:var(--accent);font-weight:800;letter-spacing:.01em}
+.feedh{font-size:1rem;margin:4px 2px 10px}
+.homehead .btn{padding:12px 6px;font-size:.85rem}
+.acard{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden;cursor:pointer}
+.ahead{display:flex;gap:10px;align-items:center;padding:12px 14px 4px}
+.av{width:40px;height:40px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.ameta b{display:block;font-size:.9rem}
+.ameta span{font-size:.75rem;color:var(--muted)}
+.atitle{padding:4px 14px 2px;font-size:1.1rem;font-weight:800}
+.acap{padding:0 14px 6px;font-size:.85rem;white-space:pre-wrap}
+.amap{background:var(--bg);margin-top:6px;padding:4px 14px;border-top:1px solid var(--line)}
+.amap svg{width:100%;height:auto;display:block}
+.astats{display:flex;padding:10px 14px}
+.astats>div{flex:1}
+.astats b{display:block;font-size:1.25rem;font-weight:800}
+.astats span{font-size:.7rem;color:var(--muted)}
+.aact{display:flex;gap:8px;padding:8px 14px 12px;border-top:1px solid var(--line);align-items:center;flex-wrap:wrap}
+.aact .vis{font-size:.72rem;color:var(--muted);margin-left:auto}
+.cbox{max-height:92vh;overflow:auto}
+.startbtn{width:116px;height:116px;border-radius:50%;margin:16px auto 6px;display:block;background:var(--accent);color:#fff;font-weight:800;font-size:.95rem;border:none;box-shadow:0 8px 20px rgba(252,76,2,.4);padding:0 10px;line-height:1.2}
+#actTabs{display:flex;gap:8px}
+#actTabs .tab{flex:1;border-radius:99px;padding:10px 0;font-weight:700;font-size:.85rem}
+#actTabs .tab.sel{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:none}
+.gtiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.gtile{background:var(--bg);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:10px;padding:8px 6px;text-align:center}
+.gtile b{display:block;font-size:1.05rem}
+.gtile span{display:block;font-size:.72rem;font-weight:700}
+.gtile small{display:block;font-size:.62rem;color:var(--muted);margin-top:2px}
+.sbar{display:flex;height:10px;background:var(--track);border-radius:99px;overflow:hidden}
+.sbar s{display:block;height:100%;text-decoration:none}
+.sw-run{background:#f97316}.sw-ride{background:#1f6feb}.sw-walk{background:#2e9e5b}
 </style>
 </head>
 <body>
@@ -310,13 +355,26 @@ a.btn{text-align:center;text-decoration:none}
 
   <!-- ===== Tracker ===== -->
   <div id="appView" hidden>
-    <div class="tabs3 top">
-      <button class="tab sel" id="secWork" type="button">Workouts</button>
-      <button class="tab" id="secTrack" type="button">Track</button>
-      <button class="tab" id="secDash" type="button">Dashboard</button>
+    <div id="homeSec">
+      <div class="card homehead">
+        <div class="dayhead"><h2>Today</h2><span class="pct" id="hmDate"></span></div>
+        <div class="stat">
+          <div><b id="hmEx">-</b><span>Exercises</span></div>
+          <div><b id="hmKm">0.0</b><span>km outdoors</span></div>
+          <div><b id="hmTime">-</b><span>Active</span></div>
+        </div>
+        <div class="dots" id="hmDots"></div>
+        <div class="row2">
+          <button class="btn" id="hmRecord" type="button" style="margin-top:6px">Record activity</button>
+          <button class="btn secondary" id="hmPost" type="button" style="margin-top:6px">Post today's activity</button>
+        </div>
+      </div>
+      <h2 class="feedh">Your activity</h2>
+      <div id="feed"></div>
+      <div class="hint" id="feedEmpty"></div>
     </div>
 
-    <div id="workSec">
+    <div id="workSec" hidden>
       <div class="sub">Tap an exercise when you finish it. Warm up 5 min before, stretch 5 min after.</div>
       <div class="sync" id="sync">Starting...</div>
       <div class="strip" id="goalStrip" hidden></div>
@@ -357,7 +415,7 @@ a.btn{text-align:center;text-decoration:none}
 
     <div id="trackSec" hidden>
       <div class="card">
-        <div class="dayhead"><h2>Live GPS Tracker</h2><span class="pct" id="trkStatus">Ready</span></div>
+        <div class="dayhead"><h2>Record an activity</h2><span class="pct" id="trkStatus">Ready</span></div>
         <div class="tabs3" id="actTabs">
           <button class="tab sel" type="button" data-act="walking">Walking</button>
           <button class="tab" type="button" data-act="running">Running</button>
@@ -386,7 +444,7 @@ a.btn{text-align:center;text-decoration:none}
         <div class="kv"><span>Elevation gain</span><b id="tElev">0 m</b></div>
 
         <div id="trkCtrlIdle">
-          <button class="btn" id="trkStart" type="button">Start Walking</button>
+          <button class="btn startbtn" id="trkStart" type="button">Start Walking</button>
         </div>
         <div id="trkCtrlRun" hidden>
           <div class="row2" style="margin-top:10px">
@@ -402,6 +460,9 @@ a.btn{text-align:center;text-decoration:none}
           <input id="trkTitle" maxlength="80" placeholder="Morning Run">
           <label class="f" for="trkNotes">Notes (optional)</label>
           <input id="trkNotes" maxlength="300" placeholder="How did it feel?">
+        <label class="chk"><input type="checkbox" id="trkPost" checked> <span>Post to my feed</span></label>
+        <label class="f" for="trkVis">Who can see the post</label>
+        <select id="trkVis"><option value="me">Only me</option><option value="link">Anyone with the link</option></select>
           <div class="row2" style="margin-top:12px">
             <button class="btn secondary" id="trkResumeFromSave" type="button" style="margin-top:0">Resume</button>
             <button class="btn" id="trkConfirmSave" type="button" style="margin-top:0">Save route</button>
@@ -458,6 +519,12 @@ a.btn{text-align:center;text-decoration:none}
         <div class="kv"><span>Steps &amp; walks</span><b id="hSteps">-</b></div>
         <div class="kv"><span>Weight change</span><b id="hWeight">-</b></div>
         <div class="kv"><span>Weekly goal</span><b id="hGoal">-</b></div>
+        <div class="kv"><span>Run, ride &amp; walk</span><b id="hGps">-</b></div>
+        <h2 style="margin-top:14px">Run, ride &amp; walk</h2>
+        <div class="gtiles" id="gTiles"></div>
+        <div id="gBars"></div>
+        <div class="legend row" id="gLegend"></div>
+        <h2 style="margin-top:14px">Day by day</h2>
         <div id="hRows"></div>
         <div class="hint" id="hEmpty"></div>
       </div>
@@ -515,16 +582,6 @@ a.btn{text-align:center;text-decoration:none}
         <div class="hint" id="atEmpty"></div>
         <h2 style="margin-top:14px">Recent timed exercises</h2>
         <div id="atList"></div>
-      </div>
-
-      <div class="card">
-        <div class="dayhead"><h2>Outdoor GPS routes</h2><span class="pct" id="dgRange">This week</span></div>
-        <div class="stat">
-          <div><b id="dgCount">0</b><span>Activities</span></div>
-          <div><b id="dgDist">0.0 km</b><span>Distance</span></div>
-          <div><b id="dgTime">-</b><span>Time</span></div>
-        </div>
-        <button class="btn secondary" id="dgOpenTrack" type="button">Open GPS Tracker</button>
       </div>
 
       <div class="card">
@@ -670,6 +727,14 @@ a.btn{text-align:center;text-decoration:none}
   </div>
 </main>
 
+<nav class="botnav" id="botnav" hidden aria-label="Main">
+  <button class="nb on" data-tab="home" type="button"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg><span>Home</span></button>
+  <button class="nb" data-tab="work" type="button"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 12h6M9 16h4"/></svg><span>Plan</span></button>
+  <button class="nb rec" data-tab="track" type="button"><span class="recdot"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="#fff" stroke="none"/></svg></span><span>Record</span></button>
+  <button class="nb" data-tab="dash" type="button"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6M3 20h18"/></svg><span>Progress</span></button>
+  <button class="nb" data-tab="you" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/></svg><span>You</span></button>
+</nav>
+
 <div class="modal confirm" id="confirm" hidden>
   <div class="cbox">
     <h2>Close the application?</h2>
@@ -704,10 +769,12 @@ a.btn{text-align:center;text-decoration:none}
   <div class="mbody" style="text-align:left">
     <!-- PLACEHOLDER: replace the support email below. This text is a starting point, not legal advice: have it reviewed before inviting the public (India's DPDP Act applies to personal data). -->
     <div class="hint" style="font-size:.85rem;line-height:1.55">
-      <p><b>What we store.</b> Your name, email, mobile number, date of birth, gender, height, weight, goal, diet and activity level. Your workout ticks and workout days, the start and end times of exercises you time, GPS routes you choose to track, your weight and body measurements, and the date you last opened the app.</p>
+      <p><b>What we store.</b> Your name, email, mobile number, date of birth, gender, height, weight, goal, diet and activity level. Your workout ticks and workout days, the start and end times of exercises you time, GPS routes you choose to track, posts you create, your weight and body measurements, and the date you last opened the app.</p>
       <p><b>Why.</b> To run your account, show your progress and keep your streak. We do not sell your data or use it for advertising.</p>
       <p><b>Where.</b> In the database used by this app. Passwords are stored as hashes, never as plain text. The app does not collect photos.</p>
       <p><b>Your choices.</b> You can download your data (CSV) or delete your account and all of its data at any time in Profile.</p>
+      <p><b>Posts and sharing.</b> A post is private (&quot;Only me&quot;) unless you choose &quot;Anyone with the link&quot;. Anyone who has that link can see the post without an account. The shared page shows your first name, the title, caption and a summary, and hides the first and last 200 m of the route. You can turn a link off or delete the post at any time.</p>
+      <p><b>Maps and location.</b> GPS tracking uses your phone's location only while you record an activity. When a map is shown, Google Maps loads the map and receives your IP address and the area you view.</p>
       <p><b>Not medical advice.</b> SweatFitLog is a general fitness tracker. Talk to a doctor before starting an exercise or weight loss plan, especially if you have a health condition.</p>
       <p><b>Contact.</b> [PLACEHOLDER: your support email address]</p>
     </div>
@@ -763,10 +830,31 @@ a.btn{text-align:center;text-decoration:none}
       <h2>Kilometer splits</h2>
       <div id="rmSplits"></div>
     </div>
-    <div class="row2" style="margin-top:14px">
+    <button class="btn" id="rmPost" type="button" style="margin-top:14px">Post to feed</button>
+    <div class="row2" style="margin-top:10px">
       <button class="btn secondary" id="rmGpx" type="button" style="margin-top:0">Download GPX</button>
       <button class="btn danger" id="rmDel" type="button" style="margin-top:0">Delete route</button>
     </div>
+  </div>
+</div>
+
+<div class="modal confirm" id="postModal" hidden>
+  <div class="cbox">
+    <h2 id="pmHead">Post activity</h2>
+    <div class="hint" id="pmSummary"></div>
+    <label class="f" for="pm_title">Title</label>
+    <input id="pm_title" maxlength="80">
+    <label class="f" for="pm_cap">Caption (optional)</label>
+    <textarea id="pm_cap" rows="3" maxlength="500" placeholder="How was it?"></textarea>
+    <label class="f" for="pm_vis">Who can see it</label>
+    <select id="pm_vis"><option value="me">Only me</option><option value="link">Anyone with the link</option></select>
+    <div class="hint" id="pmHint"></div>
+    <div class="err" id="pmMsg"></div>
+    <div class="row2" style="margin-top:14px">
+      <button class="btn secondary" id="pmCancel" type="button" style="margin-top:0">Cancel</button>
+      <button class="btn" id="pmSave" type="button" style="margin-top:0">Post</button>
+    </div>
+    <button class="link" id="pmDelete" type="button" hidden style="margin-top:8px;color:#d1453b">Delete post</button>
   </div>
 </div>
 
@@ -779,14 +867,19 @@ a.btn{text-align:center;text-decoration:none}
 
 <script>
 var DAYS=[
-{d:"Mon",f:"Lower body + core",ex:[["Steps","8,000-10,000","/static/exercises/thu-steps.webp"],["Bodyweight squats","3 x 15","/static/exercises/mon-bodyweight-squats.webp"],["Reverse lunges","3 x 10 per leg","/static/exercises/mon-reverse-lunges.webp"],["Glute bridges","3 x 15","/static/exercises/mon-glute-bridges.webp"],["Plank","3 x 30-45 sec","/static/exercises/mon-plank.webp"],["Lying leg raises","3 x 12","/static/exercises/mon-lying-leg-raises.webp"]]},
-{d:"Tue",f:"Cardio + thigh finisher",ex:[["Steps","8,000-10,000","/static/exercises/thu-steps.webp"],["Brisk walk or jog (incline if possible)","30 min","/static/exercises/tue-brisk-walk.webp"],["Reverse lunges","2 x 12 per leg","/static/exercises/tue-reverse-lunges.webp"],["Squat pulses","2 x 20","/static/exercises/tue-squat-pulses.webp"],["Side lunges","2 x 10 per side","/static/exercises/tue-side-lunges.webp"]]},
-{d:"Wed",f:"Upper body",ex:[["Steps","8,000-10,000","/static/exercises/thu-steps.webp"],["Push-ups (knees if needed)","3 x 10-15","/static/exercises/wed-push-ups.webp"],["Pike push-ups","3 x 8-10","/static/exercises/wed-pike-push-ups.webp"],["Table or backpack rows","3 x 12","/static/exercises/wed-table-or-backpack-rows.webp"],["Chair dips","3 x 10-12","/static/exercises/wed-chair-dips.webp"],["Superman hold","3 x 20-30 sec","/static/exercises/wed-superman-hold.webp"],["Dead bug","3 x 10 per side","/static/exercises/wed-dead-bug.webp"]]},
+{d:"Mon",f:"Lower body + core",ex:[["Bodyweight squats","3 x 15","/static/exercises/mon-bodyweight-squats.webp"],["Reverse lunges","3 x 10 per leg","/static/exercises/mon-reverse-lunges.webp"],["Glute bridges","3 x 15","/static/exercises/mon-glute-bridges.webp"],["Plank","3 x 30-45 sec","/static/exercises/mon-plank.webp"],["Lying leg raises","3 x 12","/static/exercises/mon-lying-leg-raises.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
+{d:"Tue",f:"Cardio + thigh finisher",ex:[["Brisk walk or jog (incline if possible)","30 min","/static/exercises/tue-brisk-walk.webp"],["Reverse lunges","2 x 12 per leg","/static/exercises/tue-reverse-lunges.webp"],["Squat pulses","2 x 20","/static/exercises/tue-squat-pulses.webp"],["Side lunges","2 x 10 per side","/static/exercises/tue-side-lunges.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
+{d:"Wed",f:"Upper body",ex:[["Push-ups (knees if needed)","3 x 10-15","/static/exercises/wed-push-ups.webp"],["Pike push-ups","3 x 8-10","/static/exercises/wed-pike-push-ups.webp"],["Table or backpack rows","3 x 12","/static/exercises/wed-table-or-backpack-rows.webp"],["Chair dips","3 x 10-12","/static/exercises/wed-chair-dips.webp"],["Superman hold","3 x 20-30 sec","/static/exercises/wed-superman-hold.webp"],["Dead bug","3 x 10 per side","/static/exercises/wed-dead-bug.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
 {d:"Thu",f:"Active rest",ex:[["Steps","8,000-10,000","/static/exercises/thu-steps.webp"],["Light stretching","10 min","/static/exercises/thu-light-stretching.webp"]]},
-{d:"Fri",f:"Thigh + glute focus",ex:[["Steps","8,000-10,000","/static/exercises/thu-steps.webp"],["Bulgarian split squats","3 x 8-10 per leg","/static/exercises/fri-bulgarian-split-squats.webp"],["Step-ups on a sturdy chair","3 x 10-12 per leg","/static/exercises/fri-step-ups.webp"],["Sumo squats (loaded backpack)","3 x 15","/static/exercises/fri-sumo-squats.webp"],["Single-leg glute bridges","3 x 10-12 per leg","/static/exercises/fri-single-leg-glute-bridges.webp"],["Wall sit","3 x 30-45 sec","/static/exercises/fri-wall-sit.webp"],["Standing calf raises","3 x 20","/static/exercises/fri-standing-calf-raises.webp"]]},
-{d:"Sat",f:"Leg-focused HIIT",ex:[["Steps","8,000-10,000","/static/exercises/thu-steps.webp"],["Jumping jacks","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-jumping-jacks.webp"],["Squat jumps","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-squat-jumps.webp"],["High knees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-high-knees.webp"],["Mountain climbers","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-mountain-climbers.webp"],["Skater hops","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-skater-hops.webp"],["Step-back burpees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-step-back-burpees.webp"]]},
+{d:"Fri",f:"Thigh + glute focus",ex:[["Bulgarian split squats","3 x 8-10 per leg","/static/exercises/fri-bulgarian-split-squats.webp"],["Step-ups on a sturdy chair","3 x 10-12 per leg","/static/exercises/fri-step-ups.webp"],["Sumo squats (loaded backpack)","3 x 15","/static/exercises/fri-sumo-squats.webp"],["Single-leg glute bridges","3 x 10-12 per leg","/static/exercises/fri-single-leg-glute-bridges.webp"],["Wall sit","3 x 30-45 sec","/static/exercises/fri-wall-sit.webp"],["Standing calf raises","3 x 20","/static/exercises/fri-standing-calf-raises.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
+{d:"Sat",f:"Leg-focused HIIT",ex:[["Jumping jacks","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-jumping-jacks.webp"],["Squat jumps","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-squat-jumps.webp"],["High knees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-high-knees.webp"],["Mountain climbers","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-mountain-climbers.webp"],["Skater hops","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-skater-hops.webp"],["Step-back burpees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-step-back-burpees.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
 {d:"Sun",f:"Rest",ex:[["Easy walk with the family","Any pace",""]]}
 ];
+var ORDER=DAYS.map(function(day){
+  var idx=day.ex.map(function(x,i){return i;});
+  idx.sort(function(a,b){return ((day.ex[a][0]==="Steps")?0:1)-((day.ex[b][0]==="Steps")?0:1)||a-b;});
+  return idx;
+});
 var WEEKS=12, LASTKEY="sfl.last";
 var me=null, loggedIn=false, flushing=false, section="work", stats=null, mSel="waist", statsTimer=null;
 var state={week:1,day:(new Date().getDay()+6)%7,done:{},pending:[]};
@@ -831,8 +924,9 @@ function toggleMenu(open){
   m.hidden=!o;$("avatarBtn").setAttribute("aria-expanded",o?"true":"false");
 }
 function showView(name){
-  toggleMenu(false);$("confirm").hidden=true;$("bootView").hidden=true;$("topbar").hidden=(name==="auth");
+  toggleMenu(false);$("confirm").hidden=true;$("bootView").hidden=true;$("topbar").hidden=(name==="auth");$("botnav").hidden=(name==="auth");document.body.classList.toggle("has-nav",name!=="auth");
   ["auth","app","profile"].forEach(function(n){$(n+"View").hidden=(n!==name);});
+  if(name==="profile")setNav("you");
   window.scrollTo(0,0);
 }
 function showAuth(msg){
@@ -1004,10 +1098,10 @@ $("resetForm").onsubmit=function(ev){
 
 /* ---------- entering the app ---------- */
 function enter(p,unverified){
-  me=p;loggedIn=true;cacheProfile();load();loadRun();loadSess();loadActs();loadLiveTrack();
+  me=p;loggedIn=true;cacheProfile();load();loadRun();loadSess();loadActs();loadPosts();loadLiveTrack();
   stats=null;try{stats=JSON.parse(localStorage.getItem(skey()+".stats")||"null");}catch(e){}
   updateUserUI();
-  showView("app");showSection("work");updateRunUI();updateGpsBar();
+  showView("app");showSection("home");updateRunUI();updateGpsBar();
   maybeOnboard();
   if(unverified){connected=false;setStatus();verifySession(0);}
   else flush().then(pull).then(loadStats);
@@ -1046,10 +1140,10 @@ function renderProfile(){
 }
 $("avatarBtn").onclick=function(ev){ev.stopPropagation();toggleMenu();};
 document.addEventListener("click",function(ev){if(!$("menu").hidden&&!$("menu").contains(ev.target))toggleMenu(false);});
-function leaveProfile(){showView("app");if(section==="dash")renderDash();else if(section==="track")initTrackView();else render();}
-$("miProfile").onclick=function(){toggleMenu(false);if(!$("profileView").hidden)return;renderProfile();showView("profile");pushNav("profile");};
+function leaveProfile(){showView("app");showSection("home");}
+$("miProfile").onclick=function(){toggleMenu(false);goTab("you");};
 $("miLogout").onclick=function(){toggleMenu(false);doLogout();};
-$("backApp").onclick=function(){if(!backNav("profile"))leaveProfile();};
+$("backApp").onclick=function(){goTab("home");};
 $("saveProfile").onclick=function(){
   clearErrors("p_");setMsg("profMsg","");
   var v=readProfile("p_"),errs=profileErrors(v);
@@ -1115,7 +1209,7 @@ function setStatus(){
   else if(n){el.textContent="Syncing "+n+" change"+(n>1?"s":"")+"...";el.className="sync bad";}
   else{el.textContent="Saved to cloud";el.className="sync";}
 }
-function flush(){return flushProgress().then(flushSessions).then(flushActivities);}
+function flush(){return flushProgress().then(flushSessions).then(flushActivities).then(flushPosts);}
 function flushProgress(){
   if(!loggedIn||flushing||!navigator.onLine||!state.pending.length){setStatus();return Promise.resolve();}
   flushing=true;
@@ -1132,7 +1226,7 @@ function pull(){
     var done={};
     Object.keys(server).forEach(function(w){server[w].forEach(function(dk){done[w+"-"+dk]=true;});});
     state.pending.forEach(function(p){var key=p.w+"-"+p.d+"-"+p.i;if(p.v)done[key]=true;else delete done[key];});
-    state.done=done;save();render();if(section==="dash")renderDash();pullSess();pullActivities();
+    state.done=done;save();render();if(section==="dash")renderDash();else if(section==="home")renderHome();pullSess();pullActivities();pullPosts();
   }).catch(function(e){if(e&&e.status===401)sessionExpired();});
 }
 
@@ -1174,7 +1268,8 @@ function render(){
   if(w>1){var gain=0;day.ex.forEach(function(e,i){if(state.done[k(w-1,d,i)]&&!state.done[k(w,d,i)])gain++;});
     if(gain){var b2=document.createElement("button");b2.className="chip";b2.textContent="Same as last week";b2.onclick=function(){copyLast(w,d);};q.appendChild(b2);}}
   if(q.children.length)box.appendChild(q);
-  day.ex.forEach(function(e,i){
+  ORDER[d].forEach(function(i){
+    var e=day.ex[i];
     var on=!!state.done[k(w,d,i)],b=document.createElement("div");
     b.className="item"+(on?" on":"");
     var main=document.createElement("button");main.className="main";
@@ -1222,13 +1317,14 @@ function openHow(e){
 function hideHow(){$("modal").hidden=true;}
 function closeHow(){if(!backNav("modal"))hideHow();}
 $("mclose").onclick=closeHow;
-document.addEventListener("keydown",function(ev){if(ev.key==="Escape"){hideConfirm();closeHow();closeRouteModal();closePrivacy();closeRunFull();toggleMenu(false);}});
+document.addEventListener("keydown",function(ev){if(ev.key==="Escape"){hideConfirm();closeHow();closeRouteModal();closePrivacy();closeRunFull();closePostComposer();toggleMenu(false);}});
 window.addEventListener("popstate",function(){
   var atRoot=!!(history.state&&history.state.o==="root");
   function rearm(){if(atRoot)pushNav("home");}
   if(!$("confirm").hidden){hideConfirm();rearm();return;}
   if(!$("onboard").hidden){rearm();return;}                                  // the welcome steps ignore Back
   if(!$("privacy").hidden){hidePrivacy();rearm();return;}
+  if(!$("postModal").hidden){hidePost();rearm();return;}
   if(!$("runFull").hidden){hideRunFull();rearm();return;}                   // Back minimizes the full-screen timer
   if(!$("routeModal").hidden){hideRouteModal();rearm();return;}              // Back closes the route detail
   if(!$("modal").hidden){hideHow();rearm();return;}                          // Back closes the image
@@ -1237,8 +1333,8 @@ window.addEventListener("popstate",function(){
     if(atRoot)askClose();
     return;
   }
-  if(!$("profileView").hidden){leaveProfile();rearm();return;}               // Profile -> app
-  if((section==="dash"||section==="track")&&!$("appView").hidden){showSection("work");rearm();return;}   // Dashboard/Track -> Workouts
+  if(!$("profileView").hidden){leaveProfile();rearm();return;}               // You -> Home
+  if(section!=="home"&&!$("appView").hidden){showSection("home");rearm();return;}   // Plan / Record / Progress -> Home
   if(atRoot)askClose();                                                      // Home: ask "Close the application?"
 });
 window.addEventListener("online",function(){flush().then(pull).then(loadStats);if(section==="track"&&!liveMap)initLiveMap();});
@@ -1254,16 +1350,11 @@ function addDays(iso,n){var p=String(iso).split("-"),d=new Date(Date.UTC(+p[0],+
 function r1(x){return Math.round(x*10)/10;}
 function showSection(s){
   section=s;
-  $("workSec").hidden=(s!=="work");$("trackSec").hidden=(s!=="track");$("dashSec").hidden=(s!=="dash");
-  $("secWork").className="tab"+(s==="work"?" sel":"");
-  $("secTrack").className="tab"+(s==="track"?" sel":"");
-  $("secDash").className="tab"+(s==="dash"?" sel":"");
-  if(s==="dash")renderDash();else if(s==="track")initTrackView();else render();
+  $("homeSec").hidden=(s!=="home");$("workSec").hidden=(s!=="work");$("trackSec").hidden=(s!=="track");$("dashSec").hidden=(s!=="dash");
+  setNav(s);
+  if(s==="dash")renderDash();else if(s==="track")initTrackView();else if(s==="home")renderHome();else render();
   updateGpsBar();window.scrollTo(0,0);
 }
-$("secWork").onclick=function(){if(section!=="work"){if(!backNav(section))showSection("work");}};
-$("secTrack").onclick=function(){if(section!=="track"){pushNav("track");showSection("track");}};
-$("secDash").onclick=function(){if(section!=="dash"){pushNav("dash");showSection("dash");}};
 
 /* ---------- streaks and weekly goal ---------- */
 function scheduleStats(){clearTimeout(statsTimer);statsTimer=setTimeout(loadStats,700);}
@@ -1706,7 +1797,7 @@ function newId(){
 function fmtTime(x){try{return new Date(x).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});}catch(e){return "";}}
 function fmtDur(s){s=Math.round(s);var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;if(h)return h+"h "+z2(m)+"m";if(m)return m+"m "+z2(x)+"s";return x+"s";}
 function fmtStopwatch(s){var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+":"+z2(m):z2(m))+":"+z2(x);}
-function refreshView(){if(section==="work")render();else if(section==="dash")renderDash();}
+function refreshView(){if(section==="work")render();else if(section==="dash")renderDash();else if(section==="home")renderHome();}
 
 function partOfDay(x){var h=new Date(x).getHours();return h<12?"Morning":(h<17?"Afternoon":"Evening");}
 function buildTRow(w,d,i,e){
@@ -1835,6 +1926,13 @@ function renderActive(){
     per[di]+=s.seconds;total+=s.seconds;n++;
     if(/walk|step/i.test(s.name))walk+=s.seconds;
   });
+  acts.list.forEach(function(a){                       // run, ride and walk recorded with GPS count as active time too
+    if(a.date<ws||a.date>we)return;
+    var di=Math.round((Date.parse(a.date+"T00:00:00Z")-Date.parse(ws+"T00:00:00Z"))/86400000);
+    if(di<0||di>6)return;
+    per[di]+=a.seconds||0;total+=a.seconds||0;n++;
+    if(a.type==="walking")walk+=a.seconds||0;
+  });
   $("atTotal").textContent=total?fmtDur(total):"-";
   $("twTime").textContent=total?fmtDur(total):"-";
   $("atWalk").textContent=walk?fmtDur(walk):"-";
@@ -1883,32 +1981,62 @@ function renderHistory(){
   $("hNext").disabled=hOff===0;$("hPrev").disabled=hOff>=51;
   var daily={};((stats&&stats.daily)||[]).forEach(function(e){daily[e.date]=e.n;});
   var box=$("hRows");box.innerHTML="";
-  var days=0,ex=0,time=0,steps=0;
+  var TYPES=["running","cycling","walking"],gKm={running:0,cycling:0,walking:0},gSec={running:0,cycling:0,walking:0},gN={running:0,cycling:0,walking:0};
+  var days=0,ex=0,time=0,steps=0,perDay=[];
   for(var i=0;i<7;i++){
-    var date=addDays(ws,i),n=daily[date]||0;
+    var date=addDays(ws,i),n=daily[date]||0,pd={running:0,cycling:0,walking:0};
     var ss=sess.list.filter(function(s){return s.date===date;}).sort(function(a,b){return a.start<b.start?-1:1;});
+    var gs=acts.list.filter(function(a){return a.date===date;}).sort(function(a,b){return a.start<b.start?-1:1;});
+    var credit=gs.filter(function(a){return (a.seconds||0)>=60;}).length,exN=Math.max(0,n-credit);
     if(n>0)days++;
-    ex+=n;
+    ex+=exN;
     ss.forEach(function(s){time+=s.seconds;if(/walk|step/i.test(s.name))steps+=s.seconds;});
-    var row=document.createElement("div");row.className="hrow"+(n>0?" on":"");
-    var head=document.createElement("div");head.className="hhead";
-    var l=document.createElement("b");l.textContent=DAYS[i].d+" "+fmtDate(date);
-    var r=document.createElement("span");r.textContent=n?n+" exercise"+(n>1?"s":""):(ss.length?"timed only":"No workout");
-    head.appendChild(l);head.appendChild(r);row.appendChild(head);
-    ss.forEach(function(s){
-      var ln=document.createElement("div");ln.className="hline";
-      ln.textContent=s.name+" \u00B7 "+fmtTime(s.start)+" - "+fmtTime(s.end)+" \u00B7 "+fmtDur(s.seconds);
-      row.appendChild(ln);
+    gs.forEach(function(a){
+      var t=gKm[a.type]!==undefined?a.type:"walking";
+      time+=a.seconds||0;gKm[t]+=(a.distance_m||0)/1000;gSec[t]+=a.seconds||0;gN[t]++;pd[t]+=(a.distance_m||0)/1000;
+      if(t==="walking")steps+=a.seconds||0;
+    });
+    perDay.push(pd);
+    var row=el("div","hrow"+(n>0?" on":"")),head=el("div","hhead");
+    head.appendChild(el("b","",DAYS[i].d+" "+fmtDate(date)));
+    var parts=[];if(exN)parts.push(exN+" exercise"+(exN>1?"s":""));if(gs.length)parts.push(gs.length+" outdoor");
+    head.appendChild(el("span","",parts.join(" \u00B7 ")||(ss.length?"timed only":"No workout")));
+    row.appendChild(head);
+    ss.forEach(function(s){row.appendChild(el("div","hline",s.name+" \u00B7 "+fmtTime(s.start)+" - "+fmtTime(s.end)+" \u00B7 "+fmtDur(s.seconds)));});
+    gs.forEach(function(a){
+      var cfg=ACT_CFG[a.type]||ACT_CFG.walking,km=(a.distance_m||0)/1000;
+      var metric=cfg.unit==="speed"?(a.avg_speed_kmh||0).toFixed(1)+" km/h":fmtPace(a.avg_pace_sec_km)+" /km";
+      row.appendChild(el("div","hline",cfg.noun+" \u00B7 "+km.toFixed(2)+" km \u00B7 "+fmtDur(a.seconds||0)+" \u00B7 "+metric));
     });
     box.appendChild(row);
   }
-  var goal=me.weekly_goal||4;
+  var goal=me.weekly_goal||4,totalKm=gKm.running+gKm.cycling+gKm.walking;
   $("hDays").textContent=days;$("hEx").textContent=ex;
   $("hTime").textContent=time?fmtDur(time):"-";$("hSteps").textContent=steps?fmtDur(steps):"-";
+  $("hGps").textContent=totalKm?r1(totalKm).toFixed(1)+" km":"-";
   $("hGoal").textContent=days>=goal?"Reached ("+days+" of "+goal+" days)":days+" of "+goal+" days";
   var wc=weekWeightChange(ws,we);
   $("hWeight").textContent=wc===null?"-":(wc>0?"+":"")+wc+" kg";
   $("hEmpty").textContent=!stats?"Connect to the internet to load your workout history.":(days===0&&!time?"No workouts were logged in this week.":"");
+  var tiles=$("gTiles");tiles.innerHTML="";
+  TYPES.forEach(function(t){
+    var cfg=ACT_CFG[t],km=gKm[t],sec=gSec[t],tile=el("div","gtile");
+    tile.style.borderTopColor=cfg.color;
+    tile.appendChild(el("b","",r1(km).toFixed(1)+" km"));tile.appendChild(el("span","",cfg.label));
+    var sub="None";
+    if(gN[t]){sub=gN[t]+" \u00B7 "+fmtDur(sec);if(cfg.unit==="speed")sub+=" \u00B7 "+(sec?(km/(sec/3600)).toFixed(1):"0.0")+" km/h";else if(km>=0.02)sub+=" \u00B7 "+fmtPace(sec/km)+"/km";}
+    tile.appendChild(el("small","",sub));tiles.appendChild(tile);
+  });
+  var max=1;perDay.forEach(function(p){max=Math.max(max,p.running+p.cycling+p.walking);});
+  var bars=$("gBars");bars.innerHTML="";
+  perDay.forEach(function(p,di){
+    var row=el("div","drow");row.appendChild(el("span","",DAYS[di].d));
+    var sb=el("div","sbar");
+    TYPES.forEach(function(t){if(p[t]>0){var s=document.createElement("s");s.style.width=(p[t]/max*100)+"%";s.style.background=ACT_CFG[t].color;s.title=ACT_CFG[t].label+": "+p[t].toFixed(1)+" km";sb.appendChild(s);}});
+    row.appendChild(sb);
+    var tot=p.running+p.cycling+p.walking;row.appendChild(el("b","",tot?r1(tot).toFixed(1):"-"));bars.appendChild(row);
+  });
+  $("gLegend").innerHTML=legendHTML([["sw-run","Running"],["sw-ride","Cycling"],["sw-walk","Walking"]]);
 }
 $("hPrev").onclick=function(){if(hOff<51){hOff++;renderHistory();}};
 $("hNext").onclick=function(){if(hOff>0){hOff--;renderHistory();}};
@@ -1924,7 +2052,8 @@ function renderPlanDetail(){
     var r=document.createElement("span");r.textContent=c[0]+"/"+c[1];
     head.appendChild(l);head.appendChild(r);row.appendChild(head);
     var chips=document.createElement("div");chips.className="hex";
-    day.ex.forEach(function(e,i){
+    ORDER[d].forEach(function(i){
+      var e=day.ex[i];
       var on=!!state.done[k(state.week,d,i)],t=sessIdx[k(state.week,d,i)],chip=document.createElement("span");
       chip.className="hchip"+(on?" on":"");
       chip.textContent=(on?"\u2713 ":"")+e[0]+(t?" ("+fmtDur(t.total)+")":"");
@@ -1977,8 +2106,19 @@ function liveKey(){return skey()+".gpstrack";}
 function isDarkUI(){var r=document.documentElement.getAttribute("data-theme");if(r==="dark")return true;if(r==="light")return false;return !!(window.matchMedia&&window.matchMedia("(prefers-color-scheme:dark)").matches);}
 function loadActs(){acts={list:[],queue:[]};actsCache={};try{var a=JSON.parse(localStorage.getItem(actsKey())||"null");if(a&&a.list){acts.list=a.list;acts.queue=a.queue||[];}}catch(e){}}
 function saveActs(){try{localStorage.setItem(actsKey(),JSON.stringify(acts));}catch(e){}}
-function loadLiveTrack(){gpsTrack=null;try{gpsTrack=JSON.parse(localStorage.getItem(liveKey())||"null");}catch(e){}if(gpsTrack&&gpsTrack.type){selAct=gpsTrack.type;if(gpsTrack.status==="running")startGpsSensors();}}
-function saveLiveTrack(){try{if(gpsTrack)localStorage.setItem(liveKey(),JSON.stringify(gpsTrack));else localStorage.removeItem(liveKey());}catch(e){}}
+function loadLiveTrack(){
+  gpsTrack=null;try{gpsTrack=JSON.parse(localStorage.getItem(liveKey())||"null");}catch(e){}
+  if(!gpsTrack||!gpsTrack.type){gpsTrack=null;return;}
+  selAct=gpsTrack.type;
+  if(gpsTrack.status==="running"){
+    var saved=gpsTrack.savedAt||Date.now();
+    if(Date.now()-saved>30000){   // the app was closed while recording: that missing time is not counted, resume when ready
+      gpsTrack.activeMs+=Math.max(0,saved-gpsTrack.segStartMs);gpsTrack.segStartMs=0;gpsTrack.status="paused";
+      saveLiveTrack();setTimeout(function(){toast("Recording was interrupted, so it is paused. Resume or save it.");},900);
+    }else startGpsSensors();
+  }
+}
+function saveLiveTrack(){try{if(gpsTrack){gpsTrack.savedAt=Date.now();localStorage.setItem(liveKey(),JSON.stringify(gpsTrack));}else localStorage.removeItem(liveKey());}catch(e){}}
 
 function downsamplePts(pts,limit){
   if(!pts||pts.length<=limit)return (pts||[]).slice();
@@ -2124,10 +2264,17 @@ function onGpsPosition(pos){
   if(acc>55&&gpsTrack.points.length>0)return;
   var sec=getElapsedSec(gpsTrack),pts=gpsTrack.points;
   if(pts.length){
-    var prev=pts[pts.length-1],d=haversineM(prev[0],prev[1],c.latitude,c.longitude),dt=Math.max(0.5,sec-prev[2]);
-    if(d<3)return;
-    if(d/dt>ACT_CFG[gpsTrack.type].maxMs)return;  // filter GPS teleport spikes
-    gpsTrack.distance_m+=d;
+    var prev=pts[pts.length-1],d=haversineM(prev[0],prev[1],c.latitude,c.longitude),dt=Math.max(0.5,sec-prev[2]),addDist=true;
+    if(gpsTrack.reanchor){addDist=false;gpsTrack.reanchor=false;gpsTrack.spikes=0;}     // first fix after Resume: you may have moved while paused, so start a new segment
+    else{
+      if(d<3)return;
+      if(d/dt>ACT_CFG[gpsTrack.type].maxMs){                                           // ignore a few bad fixes, but 5 in a row means you really are somewhere else
+        gpsTrack.spikes=(gpsTrack.spikes||0)+1;
+        if(gpsTrack.spikes<5)return;
+        addDist=false;gpsTrack.spikes=0;
+      }else gpsTrack.spikes=0;
+    }
+    if(addDist)gpsTrack.distance_m+=d;
   }
   var pt=[+c.latitude.toFixed(6),+c.longitude.toFixed(6),sec];
   if(c.altitude!==null&&isFinite(c.altitude)&&(c.altitudeAccuracy==null||c.altitudeAccuracy<=30)){
@@ -2157,6 +2304,7 @@ function updateLiveMetrics(){
   $("tCal").textContent=cal;
   $("tElev").textContent=Math.round(gpsTrack?gpsTrack.elev_m:0)+" m";
   $("trkStatus").textContent=!gpsTrack?"Ready":(gpsTrack.status==="running"?"Tracking "+cfg.label:"Paused");
+  if(gpsTrack&&gpsTrack.status==="running"&&Date.now()-(gpsTrack.savedAt||0)>10000)saveLiveTrack();   // keep the recording safe if the app is closed
   updateGpsBar();
 }
 function updateTrackControls(){
@@ -2180,7 +2328,7 @@ function updateGpsBar(){
     $("gpsBarTitle").textContent=ACT_CFG[gpsTrack.type].label+(gpsTrack.status==="paused"?" (Paused)":" \u00B7 Live GPS");
     $("gpsBarStats").textContent=fmtStopwatch(getElapsedSec(gpsTrack))+" \u00B7 "+(gpsTrack.distance_m/1000).toFixed(2)+" km";
   }
-  document.body.style.paddingBottom=(runVis&&gpsVis)?"170px":((runVis||gpsVis)?"84px":"");
+  document.body.classList.toggle("bar-r",runVis);document.body.classList.toggle("bar-g",gpsVis);
 }
 function startGpsActivity(){
   gpsTrack={id:newId(),type:selAct,startIso:new Date().toISOString(),date:todayLocal(),activeMs:0,segStartMs:Date.now(),status:"running",distance_m:0,elev_m:0,lastAlt:null,points:[]};
@@ -2193,7 +2341,7 @@ function togglePauseGps(){
     gpsTrack.activeMs+=Date.now()-gpsTrack.segStartMs;gpsTrack.segStartMs=0;gpsTrack.status="paused";
     stopGpsWatch();setGpsPill("Paused","");
   }else{
-    gpsTrack.segStartMs=Date.now();gpsTrack.status="running";
+    gpsTrack.segStartMs=Date.now();gpsTrack.status="running";gpsTrack.reanchor=true;
     startGpsSensors();
   }
   saveLiveTrack();updateTrackControls();
@@ -2218,13 +2366,15 @@ function confirmSaveGps(){
     avg_pace_sec_km:km>=0.02?+(sec/km).toFixed(1):null,calories:calcCalories(gpsTrack.type,sec,dist),
     elevation_gain_m:Math.round(gpsTrack.elev_m*10)/10,point_count:gpsTrack.points.length,preview:preview
   };
-  var full=Object.assign({},summary,{points:gpsTrack.points});
+  var full=Object.assign({},summary,{points:downsamplePts(gpsTrack.points,3500)});   // keeps the upload small
   actsCache[summary.id]=full;
   acts.list.unshift(summary);acts.queue.push(full);saveActs();
+  if($("trkPost").checked){posts.queue.push({id:newId(),kind:"activity",ref:summary.id,visibility:$("trkVis").value,title:summary.title,caption:summary.notes});savePosts();}
   gpsTrack=null;saveLiveTrack();stopGpsWatch();$("trkSaveBox").hidden=true;
   syncLiveMapPath();updateTrackControls();renderTrackHistory();renderDashGps();
   toast(summary.title+" ("+(dist/1000).toFixed(2)+" km) saved");
-  flushActivities();
+  flush().then(function(){scheduleStats();refreshView();});
+  goTab("home");
 }
 function discardGps(){
   if(!gpsTrack)return;
@@ -2240,7 +2390,10 @@ function flushActivities(){
     if(!acts.queue.length){flushingA=false;saveActs();return Promise.resolve();}
     var q=acts.queue[0];
     return api("POST","/api/activities",q,25000).then(function(){acts.queue.shift();saveActs();return next();},function(e){
-      if(e&&e.status===400){acts.queue.shift();saveActs();return next();}
+      if(e&&(e.status===400||e.status===413)){
+        acts.queue.shift();saveActs();posts.queue=posts.queue.filter(function(p){return p.ref!==q.id;});savePosts();
+        toast("An activity could not be saved: "+(e.message||"rejected by the server")+".");return next();
+      }
       throw e;
     });
   }
@@ -2285,13 +2438,7 @@ function renderTrackHistory(){
     box.appendChild(row);
   });
 }
-function renderDashGps(){
-  if(!$("dgCount"))return;
-  var ws=addDays(todayLocal(),-((new Date().getDay()+6)%7)),we=addDays(ws,6);
-  var n=0,m=0,s=0;
-  acts.list.forEach(function(a){if(a.date>=ws&&a.date<=we){n++;m+=a.distance_m||0;s+=a.seconds||0;}});
-  $("dgCount").textContent=n;$("dgDist").textContent=(m/1000).toFixed(1)+" km";$("dgTime").textContent=s?fmtDur(s):"-";
-}
+function renderDashGps(){if(section==="dash")renderHistory();else if(section==="home")renderHome();}
 
 /* route detail modal, km splits & GPX export */
 function computeSplits(pts){
@@ -2359,7 +2506,7 @@ function openRouteModal(id){
   if(!base)return;
   $("rmDel").setAttribute("data-sure","");$("rmDel").textContent="Delete route";
   $("routeModal").hidden=false;pushNav("routemodal");
-  drawDetailRoute(base);
+  drawDetailRoute(base);updateRmPost(base);
   if(!actsCache[id]&&!queued&&navigator.onLine){
     api("GET","/api/activities/"+id).then(function(full){actsCache[id]=full;if(!$("routeModal").hidden&&activeDetailAct&&activeDetailAct.id===id)drawDetailRoute(full);}).catch(function(){});
   }
@@ -2396,8 +2543,7 @@ $("trkFinish").onclick=openSaveGps;
 $("trkDiscard").onclick=discardGps;
 $("trkResumeFromSave").onclick=function(){$("trkSaveBox").hidden=true;togglePauseGps();};
 $("trkConfirmSave").onclick=confirmSaveGps;
-$("gpsBarOpen").onclick=$("gpsBarMap").onclick=function(){if(section!=="track"){pushNav("track");showSection("track");}};
-$("dgOpenTrack").onclick=function(){pushNav("track");showSection("track");};
+$("gpsBarOpen").onclick=$("gpsBarMap").onclick=function(){goTab("track");};
 $("rmClose").onclick=closeRouteModal;
 $("rmGpx").onclick=function(){downloadGPX(activeDetailAct);};
 $("rmDel").onclick=function(){
@@ -2411,8 +2557,242 @@ $("rmDel").onclick=function(){
 };
 document.addEventListener("visibilitychange",function(){
   if(document.hidden&&gpsTrack)saveLiveTrack();
-  else if(!document.hidden&&gpsTrack&&gpsTrack.status==="running")requestWakeLock();
+  else if(!document.hidden&&gpsTrack&&gpsTrack.status==="running")startGpsSensors();   // re-attach the GPS watch and the wake lock
 });
+
+/* ---------- navigation: Strava-style bottom tabs ---------- */
+function setNav(name){
+  Array.prototype.forEach.call(document.querySelectorAll("#botnav .nb"),function(b){b.classList.toggle("on",b.getAttribute("data-tab")===name);});
+}
+function navPush(){
+  if(history.state&&history.state.o==="tab"){try{history.replaceState({o:"tab"},"");}catch(e){}}
+  else pushNav("tab");
+}
+function goTab(name){
+  var inProfile=!$("profileView").hidden;
+  if(name==="you"){if(inProfile)return;renderProfile();showView("profile");setNav("you");navPush();return;}
+  if(inProfile)showView("app");
+  if(name==="home"){showSection("home");if(history.state&&history.state.o==="tab")history.back();return;}
+  if(name===section&&!inProfile){window.scrollTo(0,0);return;}
+  showSection(name);navPush();
+}
+Array.prototype.forEach.call(document.querySelectorAll("#botnav .nb"),function(b){b.onclick=function(){goTab(b.getAttribute("data-tab"));};});
+
+/* ---------- posts (feed) ---------- */
+var posts={list:[],queue:[]},flushingP=false,pmCtx=null;
+function postsKey(){return skey()+".posts";}
+function loadPosts(){posts={list:[],queue:[]};try{var p=JSON.parse(localStorage.getItem(postsKey())||"null");if(p&&p.list){posts.list=p.list;posts.queue=p.queue||[];}}catch(e){}}
+function savePosts(){try{localStorage.setItem(postsKey(),JSON.stringify(posts));}catch(e){}}
+function sortPosts(){posts.list.sort(function(a,b){return a.created<b.created?1:(a.created>b.created?-1:0);});}
+function upsertPost(p){posts.list=posts.list.filter(function(x){return x.id!==p.id;});posts.list.push(p);sortPosts();}
+function postFor(kind,ref){for(var i=0;i<posts.list.length;i++){var p=posts.list[i];if(p.kind===kind&&p.ref===ref)return p;}return null;}
+function queuedFor(kind,ref){return posts.queue.some(function(q){return q.kind===kind&&q.ref===ref;});}
+function postUrl(p){return p&&p.token?location.origin+"/p/"+p.token:"";}
+function flushPosts(){
+  if(!loggedIn||flushingP||!navigator.onLine||!posts.queue.length)return Promise.resolve();
+  flushingP=true;
+  function next(){
+    if(!posts.queue.length){flushingP=false;savePosts();return Promise.resolve();}
+    var q=posts.queue[0];
+    return api("POST","/api/posts",q).then(function(res){
+      posts.queue.shift();if(res&&res.post)upsertPost(res.post);savePosts();return next();
+    },function(e){
+      if(e&&e.status===409){posts.queue.shift();if(e.data&&e.data.post)upsertPost(e.data.post);savePosts();return next();}
+      if(e&&e.status===404){flushingP=false;savePosts();return Promise.resolve();}      // the activity has not reached the server yet: try again later
+      if(e&&e.status===400){posts.queue.shift();savePosts();toast(e.message||"That post could not be saved.");return next();}
+      throw e;
+    });
+  }
+  return next().catch(function(e){flushingP=false;if(e&&e.status===401)sessionExpired();});
+}
+function pullPosts(){
+  if(!loggedIn||!navigator.onLine)return Promise.resolve();
+  return api("GET","/api/posts").then(function(res){posts.list=res.posts||[];sortPosts();savePosts();refreshView();}).catch(function(e){if(e&&e.status===401)sessionExpired();});
+}
+function sharePost(p){
+  var url=postUrl(p);
+  if(!url){openPostComposer({post:p,kind:p.kind});return;}
+  if(navigator.share){navigator.share({title:p.title,text:p.title+" on SweatFitLog",url:url}).catch(function(){});return;}
+  try{navigator.clipboard.writeText(url).then(function(){toast("Link copied");},function(){toast(url);});}catch(e){toast(url);}
+}
+
+/* ---------- post composer ---------- */
+function actSummary(a){
+  var cfg=ACT_CFG[a.type]||ACT_CFG.walking;
+  return cfg.noun+" \u00B7 "+((a.distance_m||0)/1000).toFixed(2)+" km \u00B7 "+fmtDur(a.seconds||0);
+}
+function dayNumbers(date){
+  var daily={};((stats&&stats.daily)||[]).forEach(function(e){daily[e.date]=e.n;});
+  var g=acts.list.filter(function(a){return a.date===date;}),km=0,secs=0,credit=0;
+  g.forEach(function(a){km+=(a.distance_m||0)/1000;secs+=a.seconds||0;if((a.seconds||0)>=60)credit++;});
+  sess.list.forEach(function(s){if(s.date===date)secs+=s.seconds;});
+  return {ex:Math.max(0,(daily[date]||0)-credit),km:km,secs:secs,gps:g.length,known:!!stats};
+}
+function dailySummary(date){
+  var d=dayNumbers(date),parts=[];
+  if(d.ex)parts.push(d.ex+" exercise"+(d.ex>1?"s":""));
+  if(d.secs)parts.push(fmtDur(d.secs)+" active");
+  if(d.km)parts.push(r1(d.km).toFixed(1)+" km outdoors");
+  return parts.join(" \u00B7 ")||"Nothing logged yet today";
+}
+function updateVisHint(){
+  $("pmHint").textContent=$("pm_vis").value==="link"
+    ?"Anyone with the link can see this post, even without an account. That page hides the first and last 200 m of your route. You can switch the link off at any time."
+    :"Only you can see this post. Nobody else can open it.";
+}
+function openPostComposer(ctx){
+  pmCtx=ctx;setMsg("pmMsg","");
+  var edit=!!ctx.post;
+  $("pmHead").textContent=edit?"Edit post":(ctx.kind==="daily"?"Post today's activity":"Post activity");
+  $("pmSave").textContent=edit?"Save":"Post";
+  $("pmDelete").hidden=!edit;
+  $("pm_title").value=edit?ctx.post.title:(ctx.title||"");
+  $("pm_cap").value=edit?(ctx.post.caption||""):(ctx.caption||"");
+  $("pm_vis").value=edit?ctx.post.visibility:"me";
+  $("pmSummary").textContent=ctx.summary||"";
+  updateVisHint();
+  $("postModal").hidden=false;pushNav("post");
+}
+function hidePost(){$("postModal").hidden=true;}
+function closePostComposer(){if(!backNav("post"))hidePost();}
+$("pm_vis").onchange=updateVisHint;
+$("pmCancel").onclick=closePostComposer;
+$("pmSave").onclick=function(){
+  var c=pmCtx;if(!c)return;
+  setMsg("pmMsg","");
+  var title=val("pm_title"),cap=val("pm_cap"),vis=$("pm_vis").value,btn=this;
+  if(c.post){
+    if(!title){setMsg("pmMsg","Add a title.");return;}
+    btn.disabled=true;
+    api("PUT","/api/posts/"+c.post.id,{title:title,caption:cap,visibility:vis}).then(function(res){
+      upsertPost(res.post);savePosts();closePostComposer();toast("Post updated");refreshView();
+    }).catch(function(e){
+      if(e.status===401){sessionExpired();return;}
+      setMsg("pmMsg",e.status?e.message:"You are offline. Connect to the internet to edit.");
+    }).then(function(){btn.disabled=false;});
+    return;
+  }
+  var item={id:newId(),kind:c.kind,visibility:vis,title:title,caption:cap};
+  if(c.kind==="daily")item.date=c.date;else item.ref=c.ref;
+  var waiting=c.kind==="activity"&&acts.queue.some(function(q){return q.id===c.ref;});
+  function queueIt(msg){posts.queue.push(item);savePosts();closePostComposer();toast(msg);refreshView();flush().then(function(){refreshView();});}
+  if(!navigator.onLine||waiting){queueIt(waiting&&navigator.onLine?"It will post right after the activity uploads.":"Saved. It will post when you are back online.");return;}
+  btn.disabled=true;
+  api("POST","/api/posts",item).then(function(res){
+    upsertPost(res.post);savePosts();closePostComposer();toast("Posted");refreshView();
+  }).catch(function(e){
+    if(e.status===401){sessionExpired();return;}
+    if(e.status===409&&e.data&&e.data.post){upsertPost(e.data.post);savePosts();closePostComposer();toast("Already posted");refreshView();return;}
+    if(e.status===404){queueIt("It will post right after the activity uploads.");return;}
+    setMsg("pmMsg",e.status?e.message:"No connection. Try again.");
+  }).then(function(){btn.disabled=false;});
+};
+$("pmDelete").onclick=function(){
+  var c=pmCtx,btn=this;if(!c||!c.post)return;
+  if(btn.getAttribute("data-sure")!=="1"){btn.setAttribute("data-sure","1");btn.textContent="Tap again to delete the post";setTimeout(function(){btn.setAttribute("data-sure","");btn.textContent="Delete post";},3000);return;}
+  api("DELETE","/api/posts/"+c.post.id).then(function(){
+    posts.list=posts.list.filter(function(x){return x.id!==c.post.id;});savePosts();closePostComposer();toast("Post deleted");refreshView();
+  }).catch(function(e){if(e&&e.status===401){sessionExpired();return;}setMsg("pmMsg",e.status?e.message:"You are offline.");});
+};
+
+/* ---------- home feed ---------- */
+function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
+function statCell(val,lbl){var d=el("div");d.appendChild(el("b","",val));d.appendChild(el("span","",lbl));return d;}
+function cardHead(sub){
+  var h=el("div","ahead");h.appendChild(el("div","av",initials(me.name)));
+  var m=el("div","ameta");m.appendChild(el("b","",me.name));m.appendChild(el("span","",sub));h.appendChild(m);return h;
+}
+function actFromPost(p){
+  var s=p.snapshot||{};
+  return {id:p.ref,type:s.type||"walking",title:p.title,notes:"",date:p.date,start:s.start||p.created,end:s.start||p.created,seconds:s.seconds||0,
+          distance_m:s.distance_m||0,avg_pace_sec_km:s.avg_pace_sec_km,avg_speed_kmh:s.avg_speed_kmh||0,calories:s.calories||0,preview:[]};
+}
+function visChip(p){return el("span","vis",p.visibility==="link"?"Shared by link":"Only me");}
+function postActions(p,wrap){
+  if(p.visibility==="link"){var s=el("button","chip","Share");s.type="button";s.onclick=function(){sharePost(p);};wrap.appendChild(s);}
+  var e=el("button","chip","Edit");e.type="button";e.onclick=function(){openPostComposer({post:p,kind:p.kind});};wrap.appendChild(e);
+  wrap.appendChild(visChip(p));
+}
+function actCard(it){
+  var a=it.act,p=it.post,cfg=ACT_CFG[a.type]||ACT_CFG.walking;
+  var c=el("div","acard");
+  c.appendChild(cardHead(fmtDate(a.date)+" \u00B7 "+fmtTime(a.start)+" \u00B7 "+cfg.noun));
+  c.appendChild(el("div","atitle",(p&&p.title)||a.title));
+  var cap=(p&&p.caption)||a.notes;if(cap)c.appendChild(el("div","acap",cap));
+  var m=el("div","amap");m.innerHTML=routeSVG(a.preview||[],cfg.color,320,150);c.appendChild(m);
+  var st=el("div","astats");
+  st.appendChild(statCell(((a.distance_m||0)/1000).toFixed(2)+" km","Distance"));
+  st.appendChild(cfg.unit==="speed"?statCell((a.avg_speed_kmh||0).toFixed(1)+" km/h","Avg speed"):statCell(fmtPace(a.avg_pace_sec_km)+" /km","Pace"));
+  st.appendChild(statCell(fmtDur(a.seconds||0),"Time"));
+  c.appendChild(st);
+  var act=el("div","aact");
+  if(p)postActions(p,act);
+  else if(queuedFor("activity",a.id))act.appendChild(el("span","vis","Posting when online..."));
+  else{
+    var b=el("button","chip","Post");b.type="button";
+    b.onclick=function(){openPostComposer({kind:"activity",ref:a.id,title:a.title,caption:a.notes,summary:actSummary(a)});};
+    act.appendChild(b);act.appendChild(el("span","vis","Not posted"));
+  }
+  c.appendChild(act);
+  c.onclick=function(ev){if(ev.target.closest&&ev.target.closest("button"))return;if(acts.list.some(function(x){return x.id===a.id;}))openRouteModal(a.id);};
+  return c;
+}
+function dailyCard(p){
+  var s=p.snapshot||{},c=el("div","acard");
+  c.appendChild(cardHead(fmtDate(p.date)+" \u00B7 Daily activity"));
+  c.appendChild(el("div","atitle",p.title));
+  if(p.caption)c.appendChild(el("div","acap",p.caption));
+  var km=0,lines=[];
+  Object.keys(s.gps||{}).forEach(function(t){var g=s.gps[t],cfg=ACT_CFG[t]||ACT_CFG.walking;km+=g.distance_m/1000;lines.push(cfg.noun+" "+(g.distance_m/1000).toFixed(1)+" km");});
+  var st=el("div","astats");
+  st.appendChild(statCell(String(s.exercises||0),"Exercises"));
+  st.appendChild(statCell(s.timed_seconds?fmtDur(s.timed_seconds):"-","Active time"));
+  st.appendChild(statCell(km?r1(km).toFixed(1)+" km":"-","Outdoors"));
+  c.appendChild(st);
+  if(lines.length)c.appendChild(el("div","acap",lines.join(" \u00B7 ")));
+  var act=el("div","aact");postActions(p,act);c.appendChild(act);
+  return c;
+}
+function renderHome(){
+  if(!me)return;
+  var today=todayLocal(),d=dayNumbers(today);
+  $("hmDate").textContent=fmtDate(today);
+  $("hmEx").textContent=d.known?d.ex:"-";
+  $("hmKm").textContent=r1(d.km).toFixed(1);
+  $("hmTime").textContent=d.secs?fmtDur(d.secs):"-";
+  var dots=$("hmDots");dots.innerHTML="";
+  if(stats){["M","T","W","T","F","S","S"].forEach(function(l,i){dots.appendChild(el("div","dot"+(stats.week.days[i]?" on":""),l));});}
+  var posted=postFor("daily",today);
+  $("hmPost").textContent=posted?"Edit today's post":"Post today's activity";
+  var items=[],postedActs={};
+  posts.list.forEach(function(p){
+    if(p.kind==="activity"){postedActs[p.ref]=true;var a=acts.list.filter(function(x){return x.id===p.ref;})[0]||actFromPost(p);items.push({ts:p.created,post:p,act:a});}
+    else items.push({ts:p.created,post:p});
+  });
+  acts.list.forEach(function(a){if(!postedActs[a.id])items.push({ts:a.start,act:a});});
+  items.sort(function(a,b){return a.ts<b.ts?1:(a.ts>b.ts?-1:0);});
+  var box=$("feed");box.innerHTML="";
+  items.slice(0,40).forEach(function(it){box.appendChild(it.act?actCard(it):dailyCard(it.post));});
+  $("feedEmpty").textContent=items.length?"":"Nothing here yet. Record a run, ride or walk, or finish today's workout, then post it.";
+}
+$("hmRecord").onclick=function(){goTab("track");};
+$("hmPost").onclick=function(){
+  var today=todayLocal(),p=postFor("daily",today);
+  if(p){openPostComposer({post:p,kind:"daily"});return;}
+  openPostComposer({kind:"daily",date:today,title:"Daily activity",summary:dailySummary(today)});
+};
+
+function updateRmPost(a){
+  var p=postFor("activity",a.id),btn=$("rmPost");
+  if(queuedFor("activity",a.id)){btn.textContent="Posting when online...";btn.disabled=true;return;}
+  btn.disabled=false;btn.textContent=p?(p.visibility==="link"?"Share post":"Edit post"):"Post to feed";
+}
+$("rmPost").onclick=function(){
+  var a=activeDetailAct;if(!a)return;
+  var p=postFor("activity",a.id);
+  if(p){if(p.visibility==="link")sharePost(p);else openPostComposer({post:p,kind:"activity"});}
+  else openPostComposer({kind:"activity",ref:a.id,title:a.title,caption:a.notes,summary:actSummary(a)});
+};
 
 /* ---------- start ---------- */
 (function initHistory(){      // baseline [root, home] so the first Back press can be intercepted

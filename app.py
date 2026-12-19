@@ -7,6 +7,8 @@ import re
 import secrets
 from datetime import date, datetime, timedelta, timezone
 
+from html import escape
+
 from dotenv import load_dotenv
 from flask import Flask, Response, jsonify, request, send_from_directory, session
 from pymongo import MongoClient
@@ -38,6 +40,7 @@ users = db["users"]
 sessions = db["exercise_sessions"]  # timed exercises: start, end and duration
 activity = db["activity"]  # one doc per user per calendar day with ticks: {_id: "<profile_id>:<date>", n: ticks}
 user_progress = db["user_progress"]  # one doc per user per week: {_id: "<profile_id>:<week>", done: {"d-i": true}}
+posts = db["posts"]  # feed posts: a recorded activity or a daily summary, private or shareable by link
 gps_activities = db["gps_activities"]  # GPS tracks: walking, running, cycling with route coordinates
 
 GENDERS = {"male", "female", "other", "prefer_not"}
@@ -66,6 +69,8 @@ def ensure_indexes():
     activity.create_index("user")
     sessions.create_index("user")
     gps_activities.create_index([("user", 1), ("start", -1)])
+    posts.create_index([("user", 1), ("created", -1)])
+    posts.create_index("token")
     _indexes_ready = True
 
 
@@ -890,6 +895,21 @@ def client_config():
     return jsonify({"google_maps_api_key": GOOGLE_MAPS_API_KEY})
 
 
+def credit_activity_day(pid, day_iso, delta):
+    """Workout-day counter used for streaks: +1 for a new activity, -1 when it is deleted."""
+    key = f"{pid}:{day_iso}"
+    if delta > 0:
+        activity.update_one({"_id": key}, {"$set": {"user": pid, "date": day_iso}, "$inc": {"n": delta}}, upsert=True)
+        return
+    a = activity.find_one({"_id": key})
+    if a:
+        n = a.get("n", 0) + delta
+        if n <= 0:
+            activity.delete_one({"_id": key})
+        else:
+            activity.update_one({"_id": key}, {"$set": {"n": n}})
+
+
 def downsample_points(pts, limit):
     if len(pts) <= limit:
         return pts
@@ -1019,6 +1039,8 @@ def add_activity():
         gps_activities.insert_one(doc)
     except DuplicateKeyError:
         return {"ok": True, "duplicate": True}
+    if secs >= 60:
+        credit_activity_day(pid, doc["date"], +1)  # an outdoor activity counts as a workout day
     return jsonify({"ok": True, "activity": gps_summary(doc)}), 201
 
 
@@ -1049,8 +1071,268 @@ def delete_activity(aid):
     u = current_user()
     if not u:
         return unauthorized()
-    gps_activities.delete_one({"_id": f"{u['profile_id']}:{aid}", "user": u["profile_id"]})
+    pid = u["profile_id"]
+    doc = gps_activities.find_one({"_id": f"{pid}:{aid}", "user": pid}, {"points": 0})
+    gps_activities.delete_one({"_id": f"{pid}:{aid}", "user": pid})
+    if doc:
+        if doc.get("seconds", 0) >= 60:
+            credit_activity_day(pid, doc["date"], -1)
+        posts.delete_many({"user": pid, "kind": "activity", "ref": aid})
     return {"ok": True}
+
+
+# ---------------- posts (feed) and public share pages ----------------
+VISIBILITY = {"me", "link"}
+MAX_POSTS = 1000
+
+
+def hav_m(a, b):
+    R = 6371000.0
+    p1, p2 = math.radians(a[0]), math.radians(b[0])
+    dp, dl = p2 - p1, math.radians(b[1] - a[1])
+    x = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * R * math.atan2(math.sqrt(x), math.sqrt(1 - x))
+
+
+def trim_route(points, meters=200.0, limit=40):
+    """Route shown on a public page: the first and last ~200 m are cut off, so a start point (often home) is not revealed."""
+    pts = [(p[0], p[1]) for p in points if isinstance(p, (list, tuple)) and len(p) >= 2]
+    if len(pts) < 2:
+        return []
+    cum = [0.0]
+    for i in range(1, len(pts)):
+        cum.append(cum[-1] + hav_m(pts[i - 1], pts[i]))
+    total = cum[-1]
+    if total < meters * 3:
+        return []  # too short to show safely
+    kept = [pts[i] for i in range(len(pts)) if meters <= cum[i] <= total - meters]
+    if len(kept) < 2:
+        return []
+    return [[round(a, 5), round(b, 5)] for a, b in downsample_points(kept, limit)]
+
+
+def new_token():
+    return secrets.token_urlsafe(12)
+
+
+def activity_snapshot(g):
+    return {"type": g["type"], "distance_m": g["distance_m"], "seconds": g["seconds"],
+            "avg_pace_sec_km": g.get("avg_pace_sec_km"), "avg_speed_kmh": g.get("avg_speed_kmh", 0),
+            "calories": g.get("calories", 0), "elevation_gain_m": g.get("elevation_gain_m", 0), "start": iso_z(g["start"])}
+
+
+def daily_snapshot(pid, day_iso):
+    """What was done on one day, computed from the database (the phone cannot make this up)."""
+    a = activity.find_one({"_id": f"{pid}:{day_iso}"})
+    gps, gps_days = {}, 0
+    for g in gps_activities.find({"user": pid, "date": day_iso}, {"points": 0}):
+        t = gps.setdefault(g["type"], {"count": 0, "distance_m": 0.0, "seconds": 0})
+        t["count"] += 1
+        t["distance_m"] = round(t["distance_m"] + g["distance_m"], 1)
+        t["seconds"] += g["seconds"]
+        if g.get("seconds", 0) >= 60:
+            gps_days += 1
+    timed = list(sessions.find({"user": pid, "date": day_iso}))
+    return {
+        "exercises": max(0, (a.get("n", 0) if a else 0) - gps_days),
+        "timed_seconds": sum(x["seconds"] for x in timed),
+        "steps_seconds": sum(x["seconds"] for x in timed if re.search(r"walk|step", x["name"], re.I)),
+        "gps": gps,
+    }
+
+
+def post_public(p):
+    return {"id": p["id"], "kind": p["kind"], "ref": p.get("ref"), "date": p["date"], "title": p["title"],
+            "caption": p.get("caption", ""), "visibility": p["visibility"], "token": p.get("token"),
+            "snapshot": p["snapshot"], "created": iso_z(p["created"])}
+
+
+@app.post("/api/posts")
+def create_post():
+    u = current_user()
+    if not u:
+        return unauthorized()
+    data = json_body()
+    if data is None:
+        return {"error": "JSON body required"}, 400
+    pid = u["profile_id"]
+    post_id = str(data.get("id") or "")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,40}", post_id):
+        return {"error": "bad id"}, 400
+    kind = data.get("kind")
+    vis = data.get("visibility", "me")
+    if kind not in ("activity", "daily") or vis not in VISIBILITY:
+        return {"error": "bad post"}, 400
+    title = str(data.get("title") or "").strip()[:80]
+    caption = str(data.get("caption") or "").strip()[:500]
+    if posts.count_documents({"user": pid}) >= MAX_POSTS:
+        return {"error": "Post limit reached."}, 400
+    route = []
+    if kind == "activity":
+        ref = str(data.get("ref") or "")
+        g = gps_activities.find_one({"_id": f"{pid}:{ref}", "user": pid})
+        if not g:
+            return {"error": "Activity not found yet."}, 404  # the phone retries after the activity has uploaded
+        snap, day = activity_snapshot(g), g["date"]
+        route = trim_route(g.get("points", []))
+        title = title or g["title"]
+    else:
+        d = parse_day(data.get("date"))
+        today = date.today()
+        if d is None or d > today + timedelta(days=1) or d < today - timedelta(days=30):
+            return {"error": "Pick a day from the last 30 days."}, 400
+        ref, day = d.isoformat(), d.isoformat()
+        snap = daily_snapshot(pid, day)
+        if not snap["exercises"] and not snap["timed_seconds"] and not snap["gps"]:
+            return {"error": "Nothing to post for that day yet."}, 400
+        title = title or "Daily activity"
+    existing = posts.find_one({"user": pid, "kind": kind, "ref": ref})
+    if existing:
+        return {"error": "Already posted.", "post": post_public(existing)}, 409
+    now = utcnow()
+    doc = {"_id": f"{pid}:{post_id}", "user": pid, "id": post_id, "kind": kind, "ref": ref, "date": day, "title": title,
+           "caption": caption, "visibility": vis, "token": new_token() if vis == "link" else None,
+           "snapshot": snap, "route": route, "created": now, "updated": now}
+    try:
+        posts.insert_one(doc)
+    except DuplicateKeyError:
+        return {"ok": True, "duplicate": True}
+    return {"post": post_public(doc)}, 201
+
+
+@app.get("/api/posts")
+def list_posts():
+    u = current_user()
+    if not u:
+        return unauthorized()
+    rows = sorted(posts.find({"user": u["profile_id"]}), key=lambda p: p["created"], reverse=True)[:200]
+    return jsonify({"posts": [post_public(p) for p in rows]})
+
+
+@app.put("/api/posts/<post_id>")
+def update_post(post_id):
+    u = current_user()
+    if not u:
+        return unauthorized()
+    data = json_body()
+    if data is None:
+        return {"error": "JSON body required"}, 400
+    p = posts.find_one({"_id": f"{u['profile_id']}:{post_id}", "user": u["profile_id"]})
+    if not p:
+        return {"error": "not found"}, 404
+    upd = {"updated": utcnow()}
+    if "title" in data:
+        t = str(data["title"] or "").strip()[:80]
+        if not t:
+            return {"error": "Title cannot be empty."}, 400
+        upd["title"] = t
+    if "caption" in data:
+        upd["caption"] = str(data["caption"] or "").strip()[:500]
+    if "visibility" in data:
+        if data["visibility"] not in VISIBILITY:
+            return {"error": "bad visibility"}, 400
+        upd["visibility"] = data["visibility"]
+        if data["visibility"] == "link" and not p.get("token"):
+            upd["token"] = new_token()
+        if data["visibility"] == "me":
+            upd["token"] = None  # old links stop working
+    posts.update_one({"_id": p["_id"]}, {"$set": upd})
+    return {"post": post_public(posts.find_one({"_id": p["_id"]}))}
+
+
+@app.delete("/api/posts/<post_id>")
+def delete_post(post_id):
+    u = current_user()
+    if not u:
+        return unauthorized()
+    posts.delete_one({"_id": f"{u['profile_id']}:{post_id}", "user": u["profile_id"]})
+    return {"ok": True}
+
+
+def _dur(s):
+    s = int(round(s))
+    h, m = s // 3600, (s % 3600) // 60
+    return f"{h}h {m:02d}m" if h else (f"{m}m {s % 60:02d}s" if m else f"{s}s")
+
+
+def _pace(sec_per_km):
+    if not sec_per_km or sec_per_km > 3600:
+        return "--:--"
+    s = int(round(sec_per_km))
+    return f"{s // 60}:{s % 60:02d}"
+
+
+def route_svg(route, color="#fc4c02", w=320, h=180):
+    if len(route) < 2:
+        return ""
+    lats, lngs = [p[0] for p in route], [p[1] for p in route]
+    la0, la1, ln0, ln1 = min(lats), max(lats), min(lngs), max(lngs)
+    sa, sn, pad = max(la1 - la0, 0.0004), max(ln1 - ln0, 0.0004), 10
+    pts = " ".join(
+        ("L" if i else "M") + f"{pad + (p[1] - ln0) / sn * (w - 2 * pad):.1f},{h - pad - (p[0] - la0) / sa * (h - 2 * pad):.1f}"
+        for i, p in enumerate(route))
+    return (f'<svg viewBox="0 0 {w} {h}" width="100%" role="img" aria-label="Route"><path d="{pts}" fill="none" '
+            f'stroke="{color}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+
+
+TYPE_LABEL = {"running": "Run", "cycling": "Ride", "walking": "Walk"}
+
+
+def render_public(p, first):
+    snap = p["snapshot"]
+    cells = []
+    if p["kind"] == "activity":
+        km = snap["distance_m"] / 1000
+        cells = [("Distance", f"{km:.2f} km"), ("Time", _dur(snap["seconds"]))]
+        cells.append(("Avg speed", f"{snap.get('avg_speed_kmh', 0):.1f} km/h") if snap["type"] == "cycling"
+                     else ("Pace", f"{_pace(snap.get('avg_pace_sec_km'))} /km"))
+        kind_label = TYPE_LABEL.get(snap["type"], "Activity")
+    else:
+        kind_label = "Daily activity"
+        if snap.get("exercises"):
+            cells.append(("Exercises", str(snap["exercises"])))
+        if snap.get("timed_seconds"):
+            cells.append(("Active time", _dur(snap["timed_seconds"])))
+        for t, v in snap.get("gps", {}).items():
+            cells.append((TYPE_LABEL.get(t, t).title() + "s", f"{v['distance_m'] / 1000:.1f} km"))
+    stats = "".join(f'<div class="c"><b>{escape(v)}</b><span>{escape(k)}</span></div>' for k, v in cells[:4])
+    title, caption = escape(p["title"]), escape(p.get("caption", ""))
+    svg = route_svg(p.get("route") or [])
+    cap_html = f'<p class="cap">{caption}</p>' if caption else ""
+    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>{title} - SweatFitLog</title>
+<meta property="og:title" content="{title}"><meta property="og:description" content="{escape(first)}'s {escape(kind_label.lower())} on SweatFitLog">
+<style>body{{margin:0;background:#f6f7f9;color:#1d2530;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}}
+.top{{background:#fc4c02;color:#fff;padding:14px 16px;font-weight:800;letter-spacing:.02em}}
+.card{{max-width:520px;margin:16px auto;background:#fff;border:1px solid #e1e5ea;border-radius:14px;padding:16px}}
+.who{{color:#6b7685;font-size:.85rem}}h1{{font-size:1.4rem;margin:6px 0 4px}}.cap{{margin:8px 0;white-space:pre-wrap}}
+.stats{{display:flex;gap:8px;margin:14px 0}}.c{{flex:1;text-align:center;background:#f6f7f9;border-radius:10px;padding:10px 4px}}
+.c b{{display:block;font-size:1.15rem}}.c span{{font-size:.72rem;color:#6b7685}}
+.cta{{display:block;text-align:center;background:#fc4c02;color:#fff;text-decoration:none;font-weight:700;border-radius:12px;padding:13px;margin-top:14px}}
+.note{{text-align:center;color:#6b7685;font-size:.72rem;margin:10px 0 24px}}</style></head><body>
+<div class="top">SweatFitLog</div>
+<div class="card"><div class="who">{escape(first)} &middot; {escape(kind_label)} &middot; {escape(p['date'])}</div>
+<h1>{title}</h1>{cap_html}{svg}<div class="stats">{stats}</div>
+<a class="cta" href="/">Track your own workouts on SweatFitLog</a></div>
+<div class="note">Route start and end are hidden for privacy.</div></body></html>"""
+
+
+@app.get("/p/<token>")
+def public_post(token):
+    def not_found():
+        return Response("<h1>Not found</h1><p>This post is private or no longer exists.</p>", status=404, mimetype="text/html")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,40}", token):
+        return not_found()
+    p = posts.find_one({"token": token, "visibility": "link"})
+    if not p:
+        return not_found()
+    owner = users.find_one({"profile_id": p["user"]}, {"name": 1})
+    first = (owner.get("name", "").split() or ["An athlete"])[0] if owner else "An athlete"
+    resp = Response(render_public(p, first), mimetype="text/html")
+    resp.headers["X-Robots-Tag"] = "noindex"
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 # ---------------- your data: export and delete ----------------
@@ -1093,6 +1375,9 @@ def export_data():
     for g in gps_activities.find({"user": pid}, {"points": 0}).sort("start", 1):
         w.writerow(["gps_activity", g["date"], f"{g['type']}_{csv_safe(g['title'])}",
                     f"start={iso_z(g['start'])}|seconds={g['seconds']}|distance_m={g['distance_m']}|calories={g.get('calories', 0)}"])
+    for p in sorted(posts.find({"user": pid}), key=lambda p: p["created"]):
+        w.writerow(["post", p["date"], f"{p['kind']}_{csv_safe(p['title'])}",
+                    f"visibility={p['visibility']}|caption={csv_safe(p.get('caption', ''))}"])
     return Response(out.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": f'attachment; filename="sweatfitlog-{pid}.csv"'})
 
@@ -1116,6 +1401,7 @@ def delete_account():
     activity.delete_many({"user": pid})
     sessions.delete_many({"user": pid})
     gps_activities.delete_many({"user": pid})
+    posts.delete_many({"user": pid})
     users.delete_one({"_id": u["_id"]})
     session.clear()
     return {"ok": True}
