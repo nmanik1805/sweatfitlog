@@ -19,6 +19,8 @@ load_dotenv()
 MONGODB_URI = os.environ["MONGODB_URI"]
 DB_NAME = os.environ.get("DB_NAME", "fitness_tracker")
 SECRET_KEY = os.environ["SECRET_KEY"]  # signs the login cookie; keep it private
+_raw_maps_key = os.environ.get("GOOGLE_MAPS_API_KEY", "").strip()
+GOOGLE_MAPS_API_KEY = "" if _raw_maps_key.startswith("<PLACEHOLDER") else _raw_maps_key
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
 app.secret_key = SECRET_KEY
@@ -27,7 +29,7 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.environ.get("INSECURE_COOKIES") != "1",  # set INSECURE_COOKIES=1 for http://localhost only
     PERMANENT_SESSION_LIFETIME=timedelta(days=90),
-    MAX_CONTENT_LENGTH=64 * 1024,
+    MAX_CONTENT_LENGTH=1024 * 1024,
 )
 
 client = MongoClient(MONGODB_URI, serverSelectionTimeoutMS=8000)
@@ -36,6 +38,7 @@ users = db["users"]
 sessions = db["exercise_sessions"]  # timed exercises: start, end and duration
 activity = db["activity"]  # one doc per user per calendar day with ticks: {_id: "<profile_id>:<date>", n: ticks}
 user_progress = db["user_progress"]  # one doc per user per week: {_id: "<profile_id>:<week>", done: {"d-i": true}}
+gps_activities = db["gps_activities"]  # GPS tracks: walking, running, cycling with route coordinates
 
 GENDERS = {"male", "female", "other", "prefer_not"}
 ACTIVITY = {"sedentary", "light", "moderate", "active"}
@@ -62,6 +65,7 @@ def ensure_indexes():
     user_progress.create_index("user")
     activity.create_index("user")
     sessions.create_index("user")
+    gps_activities.create_index([("user", 1), ("start", -1)])
     _indexes_ready = True
 
 
@@ -871,6 +875,184 @@ def delete_session(sid):
     return {"ok": True}
 
 
+# ---------------- Google Maps config & GPS activities (Strava-style) ----------------
+GPS_TYPES = {"walking", "running", "cycling"}
+MAX_GPS_SECONDS = 12 * 3600
+MAX_GPS_POINTS = 4000
+
+
+@app.get("/api/config")
+def client_config():
+    """Returns public client configuration (Google Maps JS API key)."""
+    u = current_user()
+    if not u:
+        return unauthorized()
+    return jsonify({"google_maps_api_key": GOOGLE_MAPS_API_KEY})
+
+
+def downsample_points(pts, limit):
+    if len(pts) <= limit:
+        return pts
+    step = (len(pts) - 1) / (limit - 1)
+    return [pts[round(i * step)] for i in range(limit)]
+
+
+def clean_gps_points(raw):
+    if not isinstance(raw, list):
+        return []
+    out = []
+    for p in raw:
+        if not isinstance(p, (list, tuple)) or len(p) < 2:
+            continue
+        try:
+            lat, lng = float(p[0]), float(p[1])
+            t = float(p[2]) if len(p) >= 3 and p[2] is not None else 0.0
+        except (TypeError, ValueError):
+            continue
+        if not (math.isfinite(lat) and math.isfinite(lng) and math.isfinite(t)):
+            continue
+        if not (-90 <= lat <= 90 and -180 <= lng <= 180 and 0 <= t <= MAX_GPS_SECONDS):
+            continue
+        item = [round(lat, 6), round(lng, 6), round(t, 1)]
+        if len(p) >= 4 and p[3] is not None:
+            try:
+                alt = float(p[3])
+                if math.isfinite(alt) and -500 <= alt <= 9000:
+                    item.append(round(alt, 1))
+            except (TypeError, ValueError):
+                pass
+        out.append(item)
+    return downsample_points(out, MAX_GPS_POINTS)
+
+
+def gps_activity_date(v):
+    d, today = parse_day(v), date.today()
+    if d is None or d > today + timedelta(days=1) or d < today - timedelta(days=30):
+        d = today
+    return d.isoformat()
+
+
+def gps_summary(x):
+    return {
+        "id": x["id"],
+        "type": x["type"],
+        "title": x["title"],
+        "notes": x.get("notes", ""),
+        "start": iso_z(x["start"]),
+        "end": iso_z(x["end"]),
+        "seconds": x["seconds"],
+        "distance_m": x["distance_m"],
+        "avg_pace_sec_km": x.get("avg_pace_sec_km"),
+        "avg_speed_kmh": x.get("avg_speed_kmh", 0),
+        "calories": x.get("calories", 0),
+        "elevation_gain_m": x.get("elevation_gain_m", 0),
+        "point_count": x.get("point_count", 0),
+        "preview": x.get("preview", []),
+        "date": x["date"],
+    }
+
+
+@app.post("/api/activities")
+def add_activity():
+    u = current_user()
+    if not u:
+        return unauthorized()
+    data = json_body()
+    if data is None:
+        return {"error": "JSON body required"}, 400
+    aid = str(data.get("id") or "")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,40}", aid):
+        return {"error": "bad id"}, 400
+    atype = str(data.get("type") or "").lower()
+    if atype not in GPS_TYPES:
+        return {"error": "Activity must be walking, running, or cycling."}, 400
+    title = str(data.get("title") or atype.capitalize()).strip()[:80]
+    notes = str(data.get("notes") or "").strip()[:300]
+    start, end, now = parse_dt(data.get("start")), parse_dt(data.get("end")), utcnow()
+    if not start or not end or end <= start:
+        return {"error": "End time must be after the start time."}, 400
+    try:
+        secs = int(round(float(data.get("seconds", (end - start).total_seconds()))))
+    except (TypeError, ValueError):
+        return {"error": "Invalid duration."}, 400
+    if secs < MIN_SESSION_SECONDS or secs > MAX_GPS_SECONDS:
+        return {"error": "Activity duration must be between 5 seconds and 12 hours."}, 400
+    if end > now + timedelta(minutes=5) or start < now - timedelta(days=30):
+        return {"error": "Those times are not valid."}, 400
+
+    dist_m = to_num(data.get("distance_m"), 0, 500000)
+    if dist_m is None:
+        dist_m = 0.0
+    cals = to_num(data.get("calories"), 0, 20000) or 0.0
+    elev = to_num(data.get("elevation_gain_m"), 0, 15000) or 0.0
+    pts = clean_gps_points(data.get("points", []))
+    preview = [[p[0], p[1]] for p in downsample_points(pts, 28)]
+    km = dist_m / 1000.0
+    avg_speed = round(km / (secs / 3600.0), 2) if km > 0 and secs > 0 else 0.0
+    avg_pace = round(secs / km, 1) if km >= 0.02 and secs > 0 else None
+
+    pid = u["profile_id"]
+    if gps_activities.count_documents({"user": pid}) >= 2000:
+        return {"error": "Activity limit reached."}, 400
+    doc = {
+        "_id": f"{pid}:{aid}",
+        "user": pid,
+        "id": aid,
+        "type": atype,
+        "title": title,
+        "notes": notes,
+        "start": start,
+        "end": end,
+        "seconds": secs,
+        "distance_m": round(dist_m, 1),
+        "avg_pace_sec_km": avg_pace,
+        "avg_speed_kmh": avg_speed,
+        "calories": round(cals),
+        "elevation_gain_m": round(elev, 1),
+        "points": pts,
+        "point_count": len(pts),
+        "preview": preview,
+        "date": gps_activity_date(data.get("date")),
+        "created": now,
+    }
+    try:
+        gps_activities.insert_one(doc)
+    except DuplicateKeyError:
+        return {"ok": True, "duplicate": True}
+    return jsonify({"ok": True, "activity": gps_summary(doc)}), 201
+
+
+@app.get("/api/activities")
+def list_activities():
+    u = current_user()
+    if not u:
+        return unauthorized()
+    cursor = gps_activities.find({"user": u["profile_id"]}, {"points": 0}).sort("start", -1).limit(500)
+    return jsonify({"activities": [gps_summary(x) for x in cursor]})
+
+
+@app.get("/api/activities/<aid>")
+def get_activity(aid):
+    u = current_user()
+    if not u:
+        return unauthorized()
+    doc = gps_activities.find_one({"_id": f"{u['profile_id']}:{aid}", "user": u["profile_id"]})
+    if not doc:
+        return {"error": "not found"}, 404
+    out = gps_summary(doc)
+    out["points"] = doc.get("points", [])
+    return jsonify(out)
+
+
+@app.delete("/api/activities/<aid>")
+def delete_activity(aid):
+    u = current_user()
+    if not u:
+        return unauthorized()
+    gps_activities.delete_one({"_id": f"{u['profile_id']}:{aid}", "user": u["profile_id"]})
+    return {"ok": True}
+
+
 # ---------------- your data: export and delete ----------------
 def csv_safe(v):
     """Stop spreadsheet apps from treating text as a formula."""
@@ -908,6 +1090,9 @@ def export_data():
         for key in sorted(doc.get("done", {})):
             day, idx = key.split("-")
             w.writerow(["workout_tick", "", f"week{doc['week']}_{names[int(day)]}_exercise{int(idx) + 1}", "done"])
+    for g in gps_activities.find({"user": pid}, {"points": 0}).sort("start", 1):
+        w.writerow(["gps_activity", g["date"], f"{g['type']}_{csv_safe(g['title'])}",
+                    f"start={iso_z(g['start'])}|seconds={g['seconds']}|distance_m={g['distance_m']}|calories={g.get('calories', 0)}"])
     return Response(out.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": f'attachment; filename="sweatfitlog-{pid}.csv"'})
 
@@ -930,6 +1115,7 @@ def delete_account():
     user_progress.delete_many({"user": pid})
     activity.delete_many({"user": pid})
     sessions.delete_many({"user": pid})
+    gps_activities.delete_many({"user": pid})
     users.delete_one({"_id": u["_id"]})
     session.clear()
     return {"ok": True}

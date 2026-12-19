@@ -180,6 +180,36 @@ a.btn{text-align:center;text-decoration:none}
 .rfclock{font-size:4.6rem;font-weight:800;letter-spacing:.04em;line-height:1.1;margin:10px 0}
 .rfstop{width:100%;max-width:340px;padding:18px;font-size:1.2rem;margin-top:22px}
 .rflist{font-size:.8rem;color:var(--muted);min-height:1em}
+.tabs3.top .tab{padding:12px 0;font-size:.95rem}
+.mapbox{position:relative;width:100%;height:320px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--bg);margin:10px 0}
+.mapbox.tall{height:340px}
+.mapcanvas{width:100%;height:100%}
+.mapovl{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;pointer-events:none;z-index:5}
+.mapovl>*{pointer-events:auto}
+.gpspill{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:99px;padding:4px 10px;font-size:.72rem;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.gpspill.ok{border-color:var(--ok);color:var(--ok)}
+.gpspill.bad{border-color:#d1453b;color:#d1453b}
+.mapctrls{display:flex;gap:4px}
+.mapbtn{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:5px 9px;font-size:.72rem;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.mapbtn.on{border-color:var(--accent);color:var(--accent)}
+.mapnote{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;text-align:center;color:var(--muted);font-size:.82rem;background:var(--bg);z-index:4}
+.mapnote svg{width:100%;max-width:260px;height:140px;margin-bottom:8px}
+.actbadge{display:inline-block;border-radius:99px;padding:2px 9px;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+.act-walking{background:var(--okbg);color:var(--ok)}
+.act-running{background:rgba(249,115,22,.16);color:#f97316}
+.act-cycling{background:rgba(31,111,235,.16);color:var(--accent)}
+.rrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.rrow:first-child{border-top:none}
+.rthumb{flex:0 0 64px;height:52px;border-radius:10px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.rinfo{flex:1;min-width:0}
+.rinfo b{display:block;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rmeta{font-size:.76rem;color:var(--muted);margin-top:2px}
+.rstats{display:flex;gap:10px;font-size:.78rem;font-weight:600;margin-top:3px;flex-wrap:wrap}
+.splitrow{display:grid;grid-template-columns:56px 1fr 72px;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:.8rem;text-align:left}
+.splitrow.hd{font-weight:700;color:var(--muted);border-top:none}
+.savebox{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.gpsbar{border-color:var(--ok)}
+.gpsbar.lifted{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 </style>
 </head>
 <body>
@@ -280,8 +310,9 @@ a.btn{text-align:center;text-decoration:none}
 
   <!-- ===== Tracker ===== -->
   <div id="appView" hidden>
-    <div class="tabs2">
+    <div class="tabs3 top">
       <button class="tab sel" id="secWork" type="button">Workouts</button>
+      <button class="tab" id="secTrack" type="button">Track</button>
       <button class="tab" id="secDash" type="button">Dashboard</button>
     </div>
 
@@ -321,6 +352,79 @@ a.btn{text-align:center;text-decoration:none}
 
       <div class="foot">
         <button class="link" id="resetWeek">Clear this week</button>
+      </div>
+    </div>
+
+    <div id="trackSec" hidden>
+      <div class="card">
+        <div class="dayhead"><h2>Live GPS Tracker</h2><span class="pct" id="trkStatus">Ready</span></div>
+        <div class="tabs3" id="actTabs">
+          <button class="tab sel" type="button" data-act="walking">Walking</button>
+          <button class="tab" type="button" data-act="running">Running</button>
+          <button class="tab" type="button" data-act="cycling">Cycling</button>
+        </div>
+
+        <div class="mapbox">
+          <div id="trackMap" class="mapcanvas"></div>
+          <div class="mapovl">
+            <span class="gpspill" id="gpsPill">GPS idle</span>
+            <div class="mapctrls">
+              <button class="mapbtn" id="btnMapType" type="button">Map</button>
+              <button class="mapbtn on" id="btnRecenter" type="button">Center</button>
+            </div>
+          </div>
+          <div class="mapnote" id="trackMapFallback" hidden></div>
+        </div>
+
+        <div class="stat">
+          <div><b id="tDur">00:00</b><span>Duration</span></div>
+          <div><b id="tDist">0.00</b><span>km</span></div>
+          <div><b id="tPace">--:--</b><span id="tPaceLbl">min/km</span></div>
+          <div><b id="tCal">0</b><span>kcal</span></div>
+        </div>
+        <div class="kv"><span id="tSubLbl">Avg speed</span><b id="tSubVal">0.0 km/h</b></div>
+        <div class="kv"><span>Elevation gain</span><b id="tElev">0 m</b></div>
+
+        <div id="trkCtrlIdle">
+          <button class="btn" id="trkStart" type="button">Start Walking</button>
+        </div>
+        <div id="trkCtrlRun" hidden>
+          <div class="row2" style="margin-top:10px">
+            <button class="btn secondary" id="trkPause" type="button" style="margin-top:0">Pause</button>
+            <button class="btn danger" id="trkFinish" type="button" style="margin-top:0">Finish</button>
+          </div>
+          <div style="text-align:center;margin-top:4px"><button class="link" id="trkDiscard" type="button">Discard activity</button></div>
+        </div>
+
+        <div class="savebox" id="trkSaveBox" hidden>
+          <h2>Save activity</h2>
+          <label class="f" for="trkTitle">Title</label>
+          <input id="trkTitle" maxlength="80" placeholder="Morning Run">
+          <label class="f" for="trkNotes">Notes (optional)</label>
+          <input id="trkNotes" maxlength="300" placeholder="How did it feel?">
+          <div class="row2" style="margin-top:12px">
+            <button class="btn secondary" id="trkResumeFromSave" type="button" style="margin-top:0">Resume</button>
+            <button class="btn" id="trkConfirmSave" type="button" style="margin-top:0">Save route</button>
+          </div>
+        </div>
+        <div class="hint" style="margin-top:8px">Keep location enabled and the screen awake for accurate GPS tracking. Routes save offline and sync to MongoDB automatically.</div>
+      </div>
+
+      <div class="card">
+        <div class="dayhead"><h2>Route history</h2><span class="pct" id="histCount">0 routes</span></div>
+        <div class="quick" id="actFilters">
+          <button class="chip" data-filter="all" type="button">All</button>
+          <button class="chip" data-filter="walking" type="button">Walking</button>
+          <button class="chip" data-filter="running" type="button">Running</button>
+          <button class="chip" data-filter="cycling" type="button">Cycling</button>
+        </div>
+        <div class="stat">
+          <div><b id="rhCount">0</b><span>Activities</span></div>
+          <div><b id="rhDist">0.0</b><span>Total km</span></div>
+          <div><b id="rhTime">0m</b><span>Total time</span></div>
+        </div>
+        <div id="routeList"></div>
+        <div class="hint" id="routeEmpty"></div>
       </div>
     </div>
 
@@ -411,6 +515,16 @@ a.btn{text-align:center;text-decoration:none}
         <div class="hint" id="atEmpty"></div>
         <h2 style="margin-top:14px">Recent timed exercises</h2>
         <div id="atList"></div>
+      </div>
+
+      <div class="card">
+        <div class="dayhead"><h2>Outdoor GPS routes</h2><span class="pct" id="dgRange">This week</span></div>
+        <div class="stat">
+          <div><b id="dgCount">0</b><span>Activities</span></div>
+          <div><b id="dgDist">0.0 km</b><span>Distance</span></div>
+          <div><b id="dgTime">-</b><span>Time</span></div>
+        </div>
+        <button class="btn secondary" id="dgOpenTrack" type="button">Open GPS Tracker</button>
       </div>
 
       <div class="card">
@@ -590,7 +704,7 @@ a.btn{text-align:center;text-decoration:none}
   <div class="mbody" style="text-align:left">
     <!-- PLACEHOLDER: replace the support email below. This text is a starting point, not legal advice: have it reviewed before inviting the public (India's DPDP Act applies to personal data). -->
     <div class="hint" style="font-size:.85rem;line-height:1.55">
-      <p><b>What we store.</b> Your name, email, mobile number, date of birth, gender, height, weight, goal, diet and activity level. Your workout ticks and workout days, the start and end times of exercises you time, your weight and body measurements, and the date you last opened the app.</p>
+      <p><b>What we store.</b> Your name, email, mobile number, date of birth, gender, height, weight, goal, diet and activity level. Your workout ticks and workout days, the start and end times of exercises you time, GPS routes you choose to track, your weight and body measurements, and the date you last opened the app.</p>
       <p><b>Why.</b> To run your account, show your progress and keep your streak. We do not sell your data or use it for advertising.</p>
       <p><b>Where.</b> In the database used by this app. Passwords are stored as hashes, never as plain text. The app does not collect photos.</p>
       <p><b>Your choices.</b> You can download your data (CSV) or delete your account and all of its data at any time in Profile.</p>
@@ -621,6 +735,41 @@ a.btn{text-align:center;text-decoration:none}
   </div>
 </div>
 
+<div class="runbar gpsbar" id="gpsBar" hidden>
+  <div class="runtext" id="gpsBarOpen" role="button" tabindex="0"><b id="gpsBarTitle">Tracking</b><span id="gpsBarStats">00:00 &middot; 0.00 km</span><small>Tap to open live map</small></div>
+  <div class="runbtns">
+    <button class="btn small" id="gpsBarMap" type="button">Map</button>
+  </div>
+</div>
+
+<div class="modal" id="routeModal" hidden>
+  <div class="mhead"><b id="rmTitle">Route</b><button id="rmClose" type="button">Close</button></div>
+  <div class="mbody" style="text-align:left;max-width:560px;width:100%;margin:0 auto">
+    <div id="rmHeader" style="margin-bottom:8px"></div>
+    <div class="mapbox tall">
+      <div id="routeModalMap" class="mapcanvas"></div>
+      <div class="mapnote" id="routeModalFallback" hidden></div>
+    </div>
+    <div class="stat">
+      <div><b id="rmDist">-</b><span>Distance</span></div>
+      <div><b id="rmDur">-</b><span>Duration</span></div>
+      <div><b id="rmPace">-</b><span>Avg Pace</span></div>
+      <div><b id="rmSpeed">-</b><span>Avg Speed</span></div>
+    </div>
+    <div class="kv"><span>Estimated calories</span><b id="rmCal">-</b></div>
+    <div class="kv"><span>Elevation gain</span><b id="rmElev">-</b></div>
+    <div class="kv" id="rmNotesRow" hidden><span>Notes</span><b id="rmNotes"></b></div>
+    <div id="rmSplitsWrap" style="margin-top:12px" hidden>
+      <h2>Kilometer splits</h2>
+      <div id="rmSplits"></div>
+    </div>
+    <div class="row2" style="margin-top:14px">
+      <button class="btn secondary" id="rmGpx" type="button" style="margin-top:0">Download GPX</button>
+      <button class="btn danger" id="rmDel" type="button" style="margin-top:0">Delete route</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" hidden></div>
 
 <div class="modal" id="modal" hidden>
@@ -630,13 +779,13 @@ a.btn{text-align:center;text-decoration:none}
 
 <script>
 var DAYS=[
-{d:"Mon",f:"Lower body + core",ex:[["Steps","8,000-10,000","/static/exercises/thu-steps.webp"],["Bodyweight squats","3 x 15","/static/exercises/mon-bodyweight-squats.webp"],["Reverse lunges","3 x 10 per leg","/static/exercises/mon-reverse-lunges.webp"],["Glute bridges","3 x 15","/static/exercises/mon-glute-bridges.webp"],["Plank","3 x 30-45 sec","/static/exercises/mon-plank.webp"],["Lying leg raises","3 x 12","/static/exercises/mon-lying-leg-raises.webp"]]},
-{d:"Tue",f:"Cardio + thigh finisher",ex:[["Steps","8,000-10,000","/static/exercises/thu-steps.webp"],["Brisk walk or jog (incline if possible)","30 min","/static/exercises/tue-brisk-walk.webp"],["Reverse lunges","2 x 12 per leg","/static/exercises/tue-reverse-lunges.webp"],["Squat pulses","2 x 20","/static/exercises/tue-squat-pulses.webp"],["Side lunges","2 x 10 per side","/static/exercises/tue-side-lunges.webp"]]},
-{d:"Wed",f:"Upper body",ex:[["Steps","8,000-10,000","/static/exercises/thu-steps.webp"],["Push-ups (knees if needed)","3 x 10-15","/static/exercises/wed-push-ups.webp"],["Pike push-ups","3 x 8-10","/static/exercises/wed-pike-push-ups.webp"],["Table or backpack rows","3 x 12","/static/exercises/wed-table-or-backpack-rows.webp"],["Chair dips","3 x 10-12","/static/exercises/wed-chair-dips.webp"],["Superman hold","3 x 20-30 sec","/static/exercises/wed-superman-hold.webp"],["Dead bug","3 x 10 per side","/static/exercises/wed-dead-bug.webp"]]},
+{d:"Mon",f:"Lower body + core",ex:[["Bodyweight squats","3 x 15","/static/exercises/mon-bodyweight-squats.webp"],["Reverse lunges","3 x 10 per leg","/static/exercises/mon-reverse-lunges.webp"],["Glute bridges","3 x 15","/static/exercises/mon-glute-bridges.webp"],["Plank","3 x 30-45 sec","/static/exercises/mon-plank.webp"],["Lying leg raises","3 x 12","/static/exercises/mon-lying-leg-raises.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
+{d:"Tue",f:"Cardio + thigh finisher",ex:[["Brisk walk or jog (incline if possible)","30 min","/static/exercises/tue-brisk-walk.webp"],["Reverse lunges","2 x 12 per leg","/static/exercises/tue-reverse-lunges.webp"],["Squat pulses","2 x 20","/static/exercises/tue-squat-pulses.webp"],["Side lunges","2 x 10 per side","/static/exercises/tue-side-lunges.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
+{d:"Wed",f:"Upper body",ex:[["Push-ups (knees if needed)","3 x 10-15","/static/exercises/wed-push-ups.webp"],["Pike push-ups","3 x 8-10","/static/exercises/wed-pike-push-ups.webp"],["Table or backpack rows","3 x 12","/static/exercises/wed-table-or-backpack-rows.webp"],["Chair dips","3 x 10-12","/static/exercises/wed-chair-dips.webp"],["Superman hold","3 x 20-30 sec","/static/exercises/wed-superman-hold.webp"],["Dead bug","3 x 10 per side","/static/exercises/wed-dead-bug.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
 {d:"Thu",f:"Active rest",ex:[["Steps","8,000-10,000","/static/exercises/thu-steps.webp"],["Light stretching","10 min","/static/exercises/thu-light-stretching.webp"]]},
-{d:"Fri",f:"Thigh + glute focus",ex:[["Steps","8,000-10,000","/static/exercises/thu-steps.webp"],["Bulgarian split squats","3 x 8-10 per leg","/static/exercises/fri-bulgarian-split-squats.webp"],["Step-ups on a sturdy chair","3 x 10-12 per leg","/static/exercises/fri-step-ups.webp"],["Sumo squats (loaded backpack)","3 x 15","/static/exercises/fri-sumo-squats.webp"],["Single-leg glute bridges","3 x 10-12 per leg","/static/exercises/fri-single-leg-glute-bridges.webp"],["Wall sit","3 x 30-45 sec","/static/exercises/fri-wall-sit.webp"],["Standing calf raises","3 x 20","/static/exercises/fri-standing-calf-raises.webp"]]},
-{d:"Sat",f:"Leg-focused HIIT",ex:[["Steps","8,000-10,000","/static/exercises/thu-steps.webp"],["Jumping jacks","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-jumping-jacks.webp"],["Squat jumps","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-squat-jumps.webp"],["High knees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-high-knees.webp"],["Mountain climbers","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-mountain-climbers.webp"],["Skater hops","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-skater-hops.webp"],["Step-back burpees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-step-back-burpees.webp"]]},
-{d:"Sun",f:"Rest",ex:[["Easy walk with the family","Any pace",""]]}
+{d:"Fri",f:"Thigh + glute focus",ex:[["Bulgarian split squats","3 x 8-10 per leg","/static/exercises/fri-bulgarian-split-squats.webp"],["Step-ups on a sturdy chair","3 x 10-12 per leg","/static/exercises/fri-step-ups.webp"],["Sumo squats (loaded backpack)","3 x 15","/static/exercises/fri-sumo-squats.webp"],["Single-leg glute bridges","3 x 10-12 per leg","/static/exercises/fri-single-leg-glute-bridges.webp"],["Wall sit","3 x 30-45 sec","/static/exercises/fri-wall-sit.webp"],["Standing calf raises","3 x 20","/static/exercises/fri-standing-calf-raises.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
+{d:"Sat",f:"Leg-focused HIIT",ex:[["Jumping jacks","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-jumping-jacks.webp"],["Squat jumps","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-squat-jumps.webp"],["High knees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-high-knees.webp"],["Mountain climbers","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-mountain-climbers.webp"],["Skater hops","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-skater-hops.webp"],["Step-back burpees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-step-back-burpees.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
+{d:"Sun",f:"Rest",ex:[["Easy walk with the family","Any pace",""],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]}
 ];
 var WEEKS=12, LASTKEY="sfl.last";
 var me=null, loggedIn=false, flushing=false, section="work", stats=null, mSel="waist", statsTimer=null;
@@ -687,7 +836,7 @@ function showView(name){
   window.scrollTo(0,0);
 }
 function showAuth(msg){
-  loggedIn=false;updateRunUI();
+  loggedIn=false;if(typeof stopGpsWatch==="function"){stopGpsWatch();gpsTrack=null;}updateRunUI();if(typeof updateGpsBar==="function")updateGpsBar();
   $("welcomeBox").hidden=true;$("authForms").hidden=false;
   $("loginMsg").textContent=msg||"";
   showView("auth");
@@ -855,10 +1004,10 @@ $("resetForm").onsubmit=function(ev){
 
 /* ---------- entering the app ---------- */
 function enter(p,unverified){
-  me=p;loggedIn=true;cacheProfile();load();loadRun();loadSess();
+  me=p;loggedIn=true;cacheProfile();load();loadRun();loadSess();loadActs();loadLiveTrack();
   stats=null;try{stats=JSON.parse(localStorage.getItem(skey()+".stats")||"null");}catch(e){}
   updateUserUI();
-  showView("app");showSection("work");updateRunUI();
+  showView("app");showSection("work");updateRunUI();updateGpsBar();
   maybeOnboard();
   if(unverified){connected=false;setStatus();verifySession(0);}
   else flush().then(pull).then(loadStats);
@@ -897,7 +1046,7 @@ function renderProfile(){
 }
 $("avatarBtn").onclick=function(ev){ev.stopPropagation();toggleMenu();};
 document.addEventListener("click",function(ev){if(!$("menu").hidden&&!$("menu").contains(ev.target))toggleMenu(false);});
-function leaveProfile(){showView("app");if(section==="dash")renderDash();else render();}
+function leaveProfile(){showView("app");if(section==="dash")renderDash();else if(section==="track")initTrackView();else render();}
 $("miProfile").onclick=function(){toggleMenu(false);if(!$("profileView").hidden)return;renderProfile();showView("profile");pushNav("profile");};
 $("miLogout").onclick=function(){toggleMenu(false);doLogout();};
 $("backApp").onclick=function(){if(!backNav("profile"))leaveProfile();};
@@ -966,7 +1115,7 @@ function setStatus(){
   else if(n){el.textContent="Syncing "+n+" change"+(n>1?"s":"")+"...";el.className="sync bad";}
   else{el.textContent="Saved to cloud";el.className="sync";}
 }
-function flush(){return flushProgress().then(flushSessions);}
+function flush(){return flushProgress().then(flushSessions).then(flushActivities);}
 function flushProgress(){
   if(!loggedIn||flushing||!navigator.onLine||!state.pending.length){setStatus();return Promise.resolve();}
   flushing=true;
@@ -983,7 +1132,7 @@ function pull(){
     var done={};
     Object.keys(server).forEach(function(w){server[w].forEach(function(dk){done[w+"-"+dk]=true;});});
     state.pending.forEach(function(p){var key=p.w+"-"+p.d+"-"+p.i;if(p.v)done[key]=true;else delete done[key];});
-    state.done=done;save();render();if(section==="dash")renderDash();pullSess();
+    state.done=done;save();render();if(section==="dash")renderDash();pullSess();pullActivities();
   }).catch(function(e){if(e&&e.status===401)sessionExpired();});
 }
 
@@ -1073,7 +1222,7 @@ function openHow(e){
 function hideHow(){$("modal").hidden=true;}
 function closeHow(){if(!backNav("modal"))hideHow();}
 $("mclose").onclick=closeHow;
-document.addEventListener("keydown",function(ev){if(ev.key==="Escape"){hideConfirm();closeHow();closePrivacy();closeRunFull();toggleMenu(false);}});
+document.addEventListener("keydown",function(ev){if(ev.key==="Escape"){hideConfirm();closeHow();closeRouteModal();closePrivacy();closeRunFull();toggleMenu(false);}});
 window.addEventListener("popstate",function(){
   var atRoot=!!(history.state&&history.state.o==="root");
   function rearm(){if(atRoot)pushNav("home");}
@@ -1081,6 +1230,7 @@ window.addEventListener("popstate",function(){
   if(!$("onboard").hidden){rearm();return;}                                  // the welcome steps ignore Back
   if(!$("privacy").hidden){hidePrivacy();rearm();return;}
   if(!$("runFull").hidden){hideRunFull();rearm();return;}                   // Back minimizes the full-screen timer
+  if(!$("routeModal").hidden){hideRouteModal();rearm();return;}              // Back closes the route detail
   if(!$("modal").hidden){hideHow();rearm();return;}                          // Back closes the image
   if(!loggedIn){
     if(!$("resetForm").hidden){selectTab(true);rearm();return;}
@@ -1088,10 +1238,10 @@ window.addEventListener("popstate",function(){
     return;
   }
   if(!$("profileView").hidden){leaveProfile();rearm();return;}               // Profile -> app
-  if(section==="dash"&&!$("appView").hidden){showSection("work");rearm();return;}   // Dashboard -> Workouts
+  if((section==="dash"||section==="track")&&!$("appView").hidden){showSection("work");rearm();return;}   // Dashboard/Track -> Workouts
   if(atRoot)askClose();                                                      // Home: ask "Close the application?"
 });
-window.addEventListener("online",function(){flush().then(pull).then(loadStats);});
+window.addEventListener("online",function(){flush().then(pull).then(loadStats);if(section==="track"&&!liveMap)initLiveMap();});
 window.addEventListener("offline",setStatus);
 
 
@@ -1104,12 +1254,15 @@ function addDays(iso,n){var p=String(iso).split("-"),d=new Date(Date.UTC(+p[0],+
 function r1(x){return Math.round(x*10)/10;}
 function showSection(s){
   section=s;
-  $("workSec").hidden=(s!=="work");$("dashSec").hidden=(s!=="dash");
-  $("secWork").className="tab"+(s==="work"?" sel":"");$("secDash").className="tab"+(s==="dash"?" sel":"");
-  if(s==="dash")renderDash();else render();
-  window.scrollTo(0,0);
+  $("workSec").hidden=(s!=="work");$("trackSec").hidden=(s!=="track");$("dashSec").hidden=(s!=="dash");
+  $("secWork").className="tab"+(s==="work"?" sel":"");
+  $("secTrack").className="tab"+(s==="track"?" sel":"");
+  $("secDash").className="tab"+(s==="dash"?" sel":"");
+  if(s==="dash")renderDash();else if(s==="track")initTrackView();else render();
+  updateGpsBar();window.scrollTo(0,0);
 }
-$("secWork").onclick=function(){if(section==="dash"){if(!backNav("dash"))showSection("work");}};
+$("secWork").onclick=function(){if(section!=="work"){if(!backNav(section))showSection("work");}};
+$("secTrack").onclick=function(){if(section!=="track"){pushNav("track");showSection("track");}};
 $("secDash").onclick=function(){if(section!=="dash"){pushNav("dash");showSection("dash");}};
 
 /* ---------- streaks and weekly goal ---------- */
@@ -1293,7 +1446,7 @@ function renderDash(){
     row.children[2].textContent=c[0]+"/"+c[1];
     box.appendChild(row);
   });
-  renderThisWeek();renderGoals();renderWeightDash();renderMeasures();renderBests();renderActive();renderHistory();renderPlanDetail();
+  renderThisWeek();renderGoals();renderWeightDash();renderMeasures();renderBests();renderActive();renderHistory();renderPlanDetail();renderDashGps();
 }
 
 function renderWeightDash(){
@@ -1505,7 +1658,7 @@ $("privacyLink").onclick=function(){openPrivacy();};
 $("privacyLink2").onclick=function(){openPrivacy();};
 $("privClose").onclick=closePrivacy;
 
-function applyTheme(v){var r=document.documentElement;if(v==="light"||v==="dark")r.setAttribute("data-theme",v);else r.removeAttribute("data-theme");}
+function applyTheme(v){var r=document.documentElement;if(v==="light"||v==="dark")r.setAttribute("data-theme",v);else r.removeAttribute("data-theme");if(typeof updateMapTheme==="function")updateMapTheme();}
 function loadTheme(){var v="system";try{v=localStorage.getItem("sfl.theme")||"system";}catch(e){}applyTheme(v);return v;}
 $("theme").onchange=function(){try{localStorage.setItem("sfl.theme",this.value);}catch(e){}applyTheme(this.value);};
 
@@ -1517,7 +1670,7 @@ $("delAccount").onclick=function(){
   var btn=this;btn.disabled=true;
   api("DELETE","/api/me",{password:pw}).then(function(){
     var pid=me.profile_id;
-    try{["sfl.v3."+pid,"sfl.v3."+pid+".stats","sfl.v3."+pid+".run","sfl.v3."+pid+".sess","sfl.ob."+pid,LASTKEY].forEach(function(x){localStorage.removeItem(x);});}catch(e){}
+    try{["sfl.v3."+pid,"sfl.v3."+pid+".stats","sfl.v3."+pid+".run","sfl.v3."+pid+".sess","sfl.v3."+pid+".acts","sfl.v3."+pid+".gpstrack","sfl.ob."+pid,LASTKEY].forEach(function(x){localStorage.removeItem(x);});}catch(e){}
     me=null;stats=null;run=null;$("del_pass").value="";$("del_ok").checked=false;
     showAuth("Your account and all its data were deleted.");selectTab(true);
   }).catch(function(e){
@@ -1607,8 +1760,8 @@ function stopExercise(){
 function cancelExercise(){if(!run)return;run=null;saveRun();updateRunUI();refreshView();toast("Timer discarded.");}
 function updateRunUI(){
   var bar=$("runBar");
-  if(!run||!loggedIn){bar.hidden=true;document.body.style.paddingBottom="";if(!$("runFull").hidden)closeRunFull();return;}
-  bar.hidden=false;document.body.style.paddingBottom="84px";
+  if(!run||!loggedIn){bar.hidden=true;if(!$("runFull").hidden)closeRunFull();if(typeof updateGpsBar==="function")updateGpsBar();else document.body.style.paddingBottom="";return;}
+  bar.hidden=false;if(typeof updateGpsBar==="function")updateGpsBar();else document.body.style.paddingBottom="84px";
   $("runName").textContent=run.name+" (Week "+run.w+", "+DAYS[run.d].d+")";
   if(!$("runFull").hidden)fillRunFull();
   tickRun();
@@ -1796,6 +1949,470 @@ function initFeatures(){
   $("runCancel").onclick=cancelExercise;
   setInterval(tickRun,1000);
 }
+
+/* ---------- Google Maps GPS Tracker & Route History ---------- */
+var ACT_CFG={
+  walking:{label:"Walking",noun:"Walk",color:"#2e9e5b",maxMs:6.5,baseMet:3.8,unit:"pace"},
+  running:{label:"Running",noun:"Run",color:"#f97316",maxMs:12.5,baseMet:9.2,unit:"pace"},
+  cycling:{label:"Cycling",noun:"Ride",color:"#1f6feb",maxMs:26.0,baseMet:7.5,unit:"speed"}
+};
+var DARK_MAP_STYLE=[
+  {elementType:"geometry",stylers:[{color:"#18202a"}]},
+  {elementType:"labels.text.stroke",stylers:[{color:"#18202a"}]},
+  {elementType:"labels.text.fill",stylers:[{color:"#97a3b3"}]},
+  {featureType:"road",elementType:"geometry",stylers:[{color:"#283240"}]},
+  {featureType:"road.highway",elementType:"geometry",stylers:[{color:"#34455c"}]},
+  {featureType:"water",elementType:"geometry",stylers:[{color:"#0f1722"}]},
+  {featureType:"poi.park",elementType:"geometry",stylers:[{color:"#182c24"}]}
+];
+var mapsApiKey="",mapsPromise=null,mapsFailed=false;
+var liveMap=null,livePoly=null,liveMarker=null,liveAccCircle=null,liveStartMarker=null,liveFollow=true,mapTypeIdx=0;
+var MAP_TYPES=[["roadmap","Map"],["hybrid","Satellite"],["terrain","Terrain"]];
+var detailMap=null,detailPoly=null,detailMarkers=[],activeDetailAct=null;
+var acts={list:[],queue:[]},actsCache={},flushingA=false,actFilter="all";
+var gpsTrack=null,gpsWatchId=null,gpsTickTimer=null,wakeLockObj=null,selAct="walking";
+
+function actsKey(){return skey()+".acts";}
+function liveKey(){return skey()+".gpstrack";}
+function isDarkUI(){var r=document.documentElement.getAttribute("data-theme");if(r==="dark")return true;if(r==="light")return false;return !!(window.matchMedia&&window.matchMedia("(prefers-color-scheme:dark)").matches);}
+function loadActs(){acts={list:[],queue:[]};actsCache={};try{var a=JSON.parse(localStorage.getItem(actsKey())||"null");if(a&&a.list){acts.list=a.list;acts.queue=a.queue||[];}}catch(e){}}
+function saveActs(){try{localStorage.setItem(actsKey(),JSON.stringify(acts));}catch(e){}}
+function loadLiveTrack(){gpsTrack=null;try{gpsTrack=JSON.parse(localStorage.getItem(liveKey())||"null");}catch(e){}if(gpsTrack&&gpsTrack.type){selAct=gpsTrack.type;if(gpsTrack.status==="running")startGpsSensors();}}
+function saveLiveTrack(){try{if(gpsTrack)localStorage.setItem(liveKey(),JSON.stringify(gpsTrack));else localStorage.removeItem(liveKey());}catch(e){}}
+
+function downsamplePts(pts,limit){
+  if(!pts||pts.length<=limit)return (pts||[]).slice();
+  var out=[],step=(pts.length-1)/(limit-1);
+  for(var i=0;i<limit;i++)out.push(pts[Math.round(i*step)]);
+  return out;
+}
+function haversineM(a,b,c,d){
+  var R=6371000,dLat=(c-a)*Math.PI/180,dLon=(d-b)*Math.PI/180;
+  var x=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2);
+  return 2*R*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+function fmtPace(secPerKm){
+  if(!secPerKm||!isFinite(secPerKm)||secPerKm>3600)return "--:--";
+  var s=Math.round(secPerKm);return Math.floor(s/60)+":"+z2(s%60);
+}
+function calcCalories(type,secs,distM){
+  var wt=(me&&me.weight_kg)?me.weight_kg:70,hrs=secs/3600,kmh=secs>0?(distM/1000)/hrs:0;
+  var met=(ACT_CFG[type]||ACT_CFG.walking).baseMet;
+  if(type==="walking")met=kmh>5.5?4.5:(kmh>3.5?3.8:3.0);
+  else if(type==="running")met=kmh>11?11.5:(kmh>8?9.5:8.0);
+  else if(type==="cycling")met=kmh>22?10.0:(kmh>16?7.5:5.5);
+  return Math.round(met*wt*hrs);
+}
+function routeSVG(pts,color,w,h){
+  if(!pts||pts.length<2)return '<svg viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'"><text x="50%" y="54%" text-anchor="middle" fill="var(--muted)" font-size="10">GPS</text></svg>';
+  var minLa=90,maxLa=-90,minLn=180,maxLn=-180;
+  pts.forEach(function(p){if(p[0]<minLa)minLa=p[0];if(p[0]>maxLa)maxLa=p[0];if(p[1]<minLn)minLn=p[1];if(p[1]>maxLn)maxLn=p[1];});
+  var pad=6,spanLa=Math.max(maxLa-minLa,0.0004),spanLn=Math.max(maxLn-minLn,0.0004);
+  var d=pts.map(function(p,idx){
+    var x=pad+(p[1]-minLn)/spanLn*(w-2*pad),y=h-pad-(p[0]-minLa)/spanLa*(h-2*pad);
+    return (idx?"L":"M")+x.toFixed(1)+","+y.toFixed(1);
+  }).join(" ");
+  return '<svg viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'"><path d="'+d+'" fill="none" stroke="'+(color||"#1f6feb")+'" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+
+function ensureGoogleMaps(){
+  if(window.google&&window.google.maps)return Promise.resolve(true);
+  if(mapsFailed||!navigator.onLine)return Promise.resolve(false);
+  if(mapsPromise)return mapsPromise;
+  mapsPromise=api("GET","/api/config").then(function(cfg){
+    mapsApiKey=(cfg&&cfg.google_maps_api_key)||"";
+    if(!mapsApiKey){mapsPromise=null;return false;}
+    return new Promise(function(resolve){
+      window.gm_authFailure=function(){mapsFailed=true;showMapFallback("trackMapFallback","Google Maps API key rejected. Check billing & HTTP referrer restrictions in Google Cloud Console.",gpsTrack?gpsTrack.points:[]);resolve(false);};
+      window.__gmapsReady=function(){resolve(true);};
+      var sc=document.createElement("script");
+      sc.src="https://maps.googleapis.com/maps/api/js?key="+encodeURIComponent(mapsApiKey)+"&v=weekly&callback=__gmapsReady";
+      sc.async=true;sc.onerror=function(){mapsPromise=null;resolve(false);};
+      document.head.appendChild(sc);
+    });
+  }).catch(function(){mapsPromise=null;return false;});
+  return mapsPromise;
+}
+function showMapFallback(id,msg,pts,color){
+  var el=$(id);if(!el)return;
+  el.hidden=false;
+  el.innerHTML=(pts&&pts.length>=2?routeSVG(pts,color||ACT_CFG[selAct].color,240,120):"")+'<div></div>';
+  el.querySelector("div").textContent=msg;
+}
+function updateMapTheme(){
+  var st=isDarkUI()?DARK_MAP_STYLE:[];
+  if(liveMap)liveMap.setOptions({styles:st});
+  if(detailMap)detailMap.setOptions({styles:st});
+}
+function initLiveMap(){
+  return ensureGoogleMaps().then(function(ok){
+    if(!ok){
+      var msg=!navigator.onLine?"Offline — Google Maps tiles load when online. GPS route tracking still works!":"Add GOOGLE_MAPS_API_KEY in .env to display Google Maps. Live GPS tracking & route saving still work.";
+      showMapFallback("trackMapFallback",msg,gpsTrack?gpsTrack.points:[]);
+      return false;
+    }
+    $("trackMapFallback").hidden=true;
+    if(!liveMap){
+      liveMap=new google.maps.Map($("trackMap"),{
+        center:{lat:13.0827,lng:80.2707},zoom:15,disableDefaultUI:true,zoomControl:true,
+        gestureHandling:"greedy",mapTypeId:MAP_TYPES[mapTypeIdx][0],styles:isDarkUI()?DARK_MAP_STYLE:[]
+      });
+      liveMap.addListener("dragstart",function(){liveFollow=false;$("btnRecenter").classList.remove("on");});
+      livePoly=new google.maps.Polyline({map:liveMap,path:[],strokeColor:ACT_CFG[selAct].color,strokeOpacity:.92,strokeWeight:5});
+      liveMarker=new google.maps.Marker({map:liveMap,icon:{path:google.maps.SymbolPath.CIRCLE,scale:7,fillColor:"#1f6feb",fillOpacity:1,strokeColor:"#fff",strokeWeight:2.5}});
+      liveAccCircle=new google.maps.Circle({map:liveMap,fillColor:"#1f6feb",fillOpacity:.12,strokeOpacity:0,radius:0});
+      liveStartMarker=new google.maps.Marker({map:null,label:{text:"S",color:"#fff",fontSize:"11px",fontWeight:"700"},icon:{path:google.maps.SymbolPath.CIRCLE,scale:10,fillColor:"#2e9e5b",fillOpacity:1,strokeColor:"#fff",strokeWeight:2}});
+      if(navigator.geolocation){
+        navigator.geolocation.getCurrentPosition(function(pos){
+          var ll={lat:pos.coords.latitude,lng:pos.coords.longitude};
+          if(!gpsTrack||!gpsTrack.points.length)liveMap.setCenter(ll);
+          liveMarker.setPosition(ll);liveAccCircle.setCenter(ll);liveAccCircle.setRadius(pos.coords.accuracy||15);
+          setGpsPill("GPS ready (\u00B1"+Math.round(pos.coords.accuracy)+"m)","ok");
+        },function(){},{enableHighAccuracy:true,timeout:10000});
+      }
+    }else{
+      google.maps.event.trigger(liveMap,"resize");
+    }
+    syncLiveMapPath();
+    return true;
+  });
+}
+function syncLiveMapPath(){
+  if(!liveMap||!livePoly)return;
+  var color=ACT_CFG[gpsTrack?gpsTrack.type:selAct].color;
+  livePoly.setOptions({strokeColor:color});
+  var path=(gpsTrack&&gpsTrack.points||[]).map(function(p){return {lat:p[0],lng:p[1]};});
+  livePoly.setPath(path);
+  if(path.length){
+    liveStartMarker.setPosition(path[0]);liveStartMarker.setMap(liveMap);
+    var last=path[path.length-1];liveMarker.setPosition(last);
+    if(liveFollow)liveMap.panTo(last);
+  }else{
+    liveStartMarker.setMap(null);
+  }
+}
+function setGpsPill(text,cls){var p=$("gpsPill");if(!p)return;p.textContent=text;p.className="gpspill"+(cls?" "+cls:"");}
+
+function requestWakeLock(){try{if(navigator.wakeLock)navigator.wakeLock.request("screen").then(function(l){wakeLockObj=l;}).catch(function(){});}catch(e){}}
+function releaseWakeLock(){try{if(wakeLockObj){wakeLockObj.release();wakeLockObj=null;}}catch(e){}}
+function getElapsedSec(t){
+  if(!t)return 0;
+  var ms=t.activeMs+(t.status==="running"&&t.segStartMs?(Date.now()-t.segStartMs):0);
+  return Math.max(0,Math.floor(ms/1000));
+}
+function startGpsSensors(){
+  stopGpsWatch();requestWakeLock();
+  if(!navigator.geolocation){setGpsPill("GPS unsupported","bad");return;}
+  setGpsPill("Acquiring GPS...","");
+  gpsWatchId=navigator.geolocation.watchPosition(onGpsPosition,onGpsError,{enableHighAccuracy:true,maximumAge:2000,timeout:15000});
+  clearInterval(gpsTickTimer);
+  gpsTickTimer=setInterval(updateLiveMetrics,1000);
+}
+function stopGpsWatch(){
+  if(gpsWatchId!==null){try{navigator.geolocation.clearWatch(gpsWatchId);}catch(e){}gpsWatchId=null;}
+  clearInterval(gpsTickTimer);gpsTickTimer=null;releaseWakeLock();
+}
+function onGpsError(err){
+  var msg=err.code===1?"Location denied":(err.code===2?"GPS unavailable":"GPS timeout");
+  setGpsPill(msg,"bad");
+}
+function onGpsPosition(pos){
+  var c=pos.coords,acc=Math.round(c.accuracy||999),ll={lat:c.latitude,lng:c.longitude};
+  setGpsPill("GPS \u00B1"+acc+"m",acc<=35?"ok":"");
+  if(liveMarker){liveMarker.setPosition(ll);liveAccCircle.setCenter(ll);liveAccCircle.setRadius(c.accuracy||15);if(liveFollow&&liveMap)liveMap.panTo(ll);}
+  if(!gpsTrack||gpsTrack.status!=="running")return;
+  if(acc>55&&gpsTrack.points.length>0)return;
+  var sec=getElapsedSec(gpsTrack),pts=gpsTrack.points;
+  if(pts.length){
+    var prev=pts[pts.length-1],d=haversineM(prev[0],prev[1],c.latitude,c.longitude),dt=Math.max(0.5,sec-prev[2]);
+    if(d<3)return;
+    if(d/dt>ACT_CFG[gpsTrack.type].maxMs)return;  // filter GPS teleport spikes
+    gpsTrack.distance_m+=d;
+  }
+  var pt=[+c.latitude.toFixed(6),+c.longitude.toFixed(6),sec];
+  if(c.altitude!==null&&isFinite(c.altitude)&&(c.altitudeAccuracy==null||c.altitudeAccuracy<=30)){
+    pt.push(+c.altitude.toFixed(1));
+    if(gpsTrack.lastAlt!==null&&c.altitude-gpsTrack.lastAlt>=3){gpsTrack.elev_m+=(c.altitude-gpsTrack.lastAlt);gpsTrack.lastAlt=c.altitude;}
+    else if(gpsTrack.lastAlt===null||c.altitude<gpsTrack.lastAlt-3){gpsTrack.lastAlt=c.altitude;}
+  }
+  pts.push(pt);
+  if(pts.length%5===0)saveLiveTrack();
+  syncLiveMapPath();updateLiveMetrics();
+  if(!$("trackMapFallback").hidden)showMapFallback("trackMapFallback","Recording GPS route offline / without map key...",pts,ACT_CFG[gpsTrack.type].color);
+}
+function updateLiveMetrics(){
+  var type=gpsTrack?gpsTrack.type:selAct,cfg=ACT_CFG[type];
+  var sec=getElapsedSec(gpsTrack),distM=gpsTrack?gpsTrack.distance_m:0,km=distM/1000;
+  var kmh=sec>0&&km>0?km/(sec/3600):0,pace=km>=0.02&&sec>0?sec/km:0;
+  var cal=gpsTrack?calcCalories(type,sec,distM):0;
+  $("tDur").textContent=fmtStopwatch(sec);
+  $("tDist").textContent=km.toFixed(2);
+  if(cfg.unit==="speed"){
+    $("tPace").textContent=kmh.toFixed(1);$("tPaceLbl").textContent="km/h";
+    $("tSubLbl").textContent="Avg pace";$("tSubVal").textContent=fmtPace(pace)+" /km";
+  }else{
+    $("tPace").textContent=fmtPace(pace);$("tPaceLbl").textContent="min/km";
+    $("tSubLbl").textContent="Avg speed";$("tSubVal").textContent=kmh.toFixed(1)+" km/h";
+  }
+  $("tCal").textContent=cal;
+  $("tElev").textContent=Math.round(gpsTrack?gpsTrack.elev_m:0)+" m";
+  $("trkStatus").textContent=!gpsTrack?"Ready":(gpsTrack.status==="running"?"Tracking "+cfg.label:"Paused");
+  updateGpsBar();
+}
+function updateTrackControls(){
+  var active=!!gpsTrack;
+  $("trkCtrlIdle").hidden=active;
+  $("trkCtrlRun").hidden=!active||!$("trkSaveBox").hidden;
+  $("trkStart").textContent="Start "+ACT_CFG[selAct].label;
+  $("trkPause").textContent=(gpsTrack&&gpsTrack.status==="paused")?"Resume":"Pause";
+  Array.prototype.forEach.call(document.querySelectorAll("#actTabs .tab"),function(b){
+    b.className="tab"+(b.getAttribute("data-act")===selAct?" sel":"");
+    b.disabled=active;
+  });
+  updateLiveMetrics();
+}
+function updateGpsBar(){
+  var bar=$("gpsBar"),runVis=!!(run&&loggedIn&&!$("runBar").hidden);
+  var gpsVis=!!(gpsTrack&&loggedIn&&section!=="track");
+  bar.hidden=!gpsVis;
+  if(gpsVis){
+    bar.className="runbar gpsbar"+(runVis?" lifted":"");
+    $("gpsBarTitle").textContent=ACT_CFG[gpsTrack.type].label+(gpsTrack.status==="paused"?" (Paused)":" \u00B7 Live GPS");
+    $("gpsBarStats").textContent=fmtStopwatch(getElapsedSec(gpsTrack))+" \u00B7 "+(gpsTrack.distance_m/1000).toFixed(2)+" km";
+  }
+  document.body.style.paddingBottom=(runVis&&gpsVis)?"170px":((runVis||gpsVis)?"84px":"");
+}
+function startGpsActivity(){
+  gpsTrack={id:newId(),type:selAct,startIso:new Date().toISOString(),date:todayLocal(),activeMs:0,segStartMs:Date.now(),status:"running",distance_m:0,elev_m:0,lastAlt:null,points:[]};
+  liveFollow=true;$("btnRecenter").classList.add("on");$("trkSaveBox").hidden=true;
+  saveLiveTrack();updateTrackControls();syncLiveMapPath();startGpsSensors();
+}
+function togglePauseGps(){
+  if(!gpsTrack)return;
+  if(gpsTrack.status==="running"){
+    gpsTrack.activeMs+=Date.now()-gpsTrack.segStartMs;gpsTrack.segStartMs=0;gpsTrack.status="paused";
+    stopGpsWatch();setGpsPill("Paused","");
+  }else{
+    gpsTrack.segStartMs=Date.now();gpsTrack.status="running";
+    startGpsSensors();
+  }
+  saveLiveTrack();updateTrackControls();
+}
+function openSaveGps(){
+  if(!gpsTrack)return;
+  if(gpsTrack.status==="running")togglePauseGps();
+  var sec=getElapsedSec(gpsTrack);
+  if(sec<5){toast("Activity is under 5 seconds — keep going or tap Discard.");return;}
+  $("trkTitle").value=partOfDay(gpsTrack.startIso)+" "+ACT_CFG[gpsTrack.type].noun;
+  $("trkNotes").value="";
+  $("trkSaveBox").hidden=false;updateTrackControls();
+}
+function confirmSaveGps(){
+  if(!gpsTrack)return;
+  var sec=getElapsedSec(gpsTrack),dist=Math.round(gpsTrack.distance_m*10)/10,km=dist/1000;
+  var preview=downsamplePts(gpsTrack.points,28).map(function(p){return [p[0],p[1]];});
+  var summary={
+    id:gpsTrack.id,type:gpsTrack.type,title:($("trkTitle").value.trim()||ACT_CFG[gpsTrack.type].label),
+    notes:$("trkNotes").value.trim(),start:gpsTrack.startIso,end:new Date().toISOString(),date:gpsTrack.date,
+    seconds:sec,distance_m:dist,avg_speed_kmh:km>0?+(km/(sec/3600)).toFixed(2):0,
+    avg_pace_sec_km:km>=0.02?+(sec/km).toFixed(1):null,calories:calcCalories(gpsTrack.type,sec,dist),
+    elevation_gain_m:Math.round(gpsTrack.elev_m*10)/10,point_count:gpsTrack.points.length,preview:preview
+  };
+  var full=Object.assign({},summary,{points:gpsTrack.points});
+  actsCache[summary.id]=full;
+  acts.list.unshift(summary);acts.queue.push(full);saveActs();
+  gpsTrack=null;saveLiveTrack();stopGpsWatch();$("trkSaveBox").hidden=true;
+  syncLiveMapPath();updateTrackControls();renderTrackHistory();renderDashGps();
+  toast(summary.title+" ("+(dist/1000).toFixed(2)+" km) saved");
+  flushActivities();
+}
+function discardGps(){
+  if(!gpsTrack)return;
+  gpsTrack=null;saveLiveTrack();stopGpsWatch();$("trkSaveBox").hidden=true;
+  syncLiveMapPath();updateTrackControls();setGpsPill("GPS idle","");toast("Activity discarded.");
+}
+
+/* sync & history */
+function flushActivities(){
+  if(!loggedIn||flushingA||!navigator.onLine||!acts.queue.length)return Promise.resolve();
+  flushingA=true;
+  function next(){
+    if(!acts.queue.length){flushingA=false;saveActs();return Promise.resolve();}
+    var q=acts.queue[0];
+    return api("POST","/api/activities",q,25000).then(function(){acts.queue.shift();saveActs();return next();},function(e){
+      if(e&&e.status===400){acts.queue.shift();saveActs();return next();}
+      throw e;
+    });
+  }
+  return next().catch(function(e){flushingA=false;if(e&&e.status===401)sessionExpired();});
+}
+function pullActivities(){
+  if(!loggedIn||!navigator.onLine)return Promise.resolve();
+  return api("GET","/api/activities").then(function(res){
+    var list=res.activities||[],ids={};
+    list.forEach(function(a){ids[a.id]=true;});
+    acts.queue.forEach(function(q){
+      if(!ids[q.id]){var s=Object.assign({},q);delete s.points;list.unshift(s);}
+    });
+    list.sort(function(a,b){return a.start<b.start?1:(a.start>b.start?-1:0);});
+    acts.list=list;saveActs();
+    if(section==="track")renderTrackHistory();
+    renderDashGps();
+  }).catch(function(e){if(e&&e.status===401)sessionExpired();});
+}
+function renderTrackHistory(){
+  var filtered=acts.list.filter(function(a){return actFilter==="all"||a.type===actFilter;});
+  $("histCount").textContent=filtered.length+" route"+(filtered.length===1?"":"s");
+  var totM=0,totS=0;filtered.forEach(function(a){totM+=a.distance_m||0;totS+=a.seconds||0;});
+  $("rhCount").textContent=filtered.length;$("rhDist").textContent=(totM/1000).toFixed(1);$("rhTime").textContent=totS?fmtDur(totS):"0m";
+  Array.prototype.forEach.call(document.querySelectorAll("#actFilters .chip"),function(b){
+    var on=b.getAttribute("data-filter")===actFilter;
+    b.style.background=on?"var(--accent)":"var(--card)";b.style.color=on?"#fff":"var(--accent)";
+  });
+  var box=$("routeList");box.innerHTML="";
+  $("routeEmpty").textContent=filtered.length?"":"No saved routes yet. Pick Walking, Running, or Cycling above and tap Start to record your first route.";
+  filtered.forEach(function(a){
+    var cfg=ACT_CFG[a.type]||ACT_CFG.walking,row=document.createElement("div");row.className="rrow";
+    var thumb=document.createElement("div");thumb.className="rthumb";thumb.innerHTML=routeSVG(a.preview||a.points,cfg.color,60,48);
+    var info=document.createElement("div");info.className="rinfo";
+    var metric=cfg.unit==="speed"?((a.avg_speed_kmh||0).toFixed(1)+" km/h"):(fmtPace(a.avg_pace_sec_km)+" /km");
+    info.innerHTML='<span class="actbadge act-'+a.type+'">'+cfg.label+'</span><b></b><div class="rmeta"></div><div class="rstats"></div>';
+    info.querySelector("b").textContent=a.title;
+    info.querySelector(".rmeta").textContent=fmtDate(a.date)+" \u00B7 "+fmtTime(a.start);
+    info.querySelector(".rstats").textContent=(a.distance_m/1000).toFixed(2)+" km \u00B7 "+fmtDur(a.seconds)+" \u00B7 "+metric+" \u00B7 "+(a.calories||0)+" kcal";
+    row.appendChild(thumb);row.appendChild(info);
+    row.onclick=function(){openRouteModal(a.id);};
+    box.appendChild(row);
+  });
+}
+function renderDashGps(){
+  if(!$("dgCount"))return;
+  var ws=addDays(todayLocal(),-((new Date().getDay()+6)%7)),we=addDays(ws,6);
+  var n=0,m=0,s=0;
+  acts.list.forEach(function(a){if(a.date>=ws&&a.date<=we){n++;m+=a.distance_m||0;s+=a.seconds||0;}});
+  $("dgCount").textContent=n;$("dgDist").textContent=(m/1000).toFixed(1)+" km";$("dgTime").textContent=s?fmtDur(s):"-";
+}
+
+/* route detail modal, km splits & GPX export */
+function computeSplits(pts){
+  if(!pts||pts.length<2)return [];
+  var splits=[],cum=0,nextKm=1000,lastKmT=pts[0][2]||0;
+  for(var i=1;i<pts.length;i++){
+    var seg=haversineM(pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1]),t0=pts[i-1][2]||0,t1=pts[i][2]||0;
+    while(cum+seg>=nextKm&&seg>0){
+      var frac=(nextKm-cum)/seg,tCross=t0+frac*(t1-t0);
+      var lat=pts[i-1][0]+frac*(pts[i][0]-pts[i-1][0]),lng=pts[i-1][1]+frac*(pts[i][1]-pts[i-1][1]);
+      splits.push({km:nextKm/1000,splitSec:tCross-lastKmT,elapsed:tCross,lat:lat,lng:lng});
+      lastKmT=tCross;nextKm+=1000;
+    }
+    cum+=seg;
+  }
+  return splits;
+}
+function drawDetailRoute(act){
+  activeDetailAct=act;
+  var cfg=ACT_CFG[act.type]||ACT_CFG.walking,pts=act.points||act.preview||[];
+  $("rmTitle").textContent=act.title;
+  $("rmHeader").innerHTML='<span class="actbadge act-'+act.type+'">'+cfg.label+'</span> <span class="pct">'+fmtDate(act.date)+' \u00B7 '+fmtTime(act.start)+' - '+fmtTime(act.end)+'</span>';
+  $("rmDist").textContent=(act.distance_m/1000).toFixed(2)+" km";
+  $("rmDur").textContent=fmtDur(act.seconds);
+  $("rmPace").textContent=fmtPace(act.avg_pace_sec_km);
+  $("rmSpeed").textContent=(act.avg_speed_kmh||0).toFixed(1)+" km/h";
+  $("rmCal").textContent=(act.calories||0)+" kcal";
+  $("rmElev").textContent=Math.round(act.elevation_gain_m||0)+" m";
+  $("rmNotesRow").hidden=!act.notes;$("rmNotes").textContent=act.notes||"";
+  var splits=computeSplits(act.points||[]);
+  $("rmSplitsWrap").hidden=!splits.length;
+  var sb=$("rmSplits");sb.innerHTML='<div class="splitrow hd"><span>KM</span><span>Split pace</span><span>Elapsed</span></div>';
+  splits.forEach(function(sp){
+    var r=document.createElement("div");r.className="splitrow";
+    r.innerHTML='<b>'+sp.km+'</b><span>'+fmtPace(sp.splitSec)+' /km</span><span>'+fmtStopwatch(Math.round(sp.elapsed))+'</span>';
+    sb.appendChild(r);
+  });
+  ensureGoogleMaps().then(function(ok){
+    if(!ok||!pts.length){
+      showMapFallback("routeModalFallback",pts.length?"Showing offline route preview":"No GPS points recorded for this activity.",pts,cfg.color);
+      return;
+    }
+    $("routeModalFallback").hidden=true;
+    if(!detailMap){
+      detailMap=new google.maps.Map($("routeModalMap"),{center:{lat:pts[0][0],lng:pts[0][1]},zoom:15,disableDefaultUI:true,zoomControl:true,styles:isDarkUI()?DARK_MAP_STYLE:[]});
+      detailPoly=new google.maps.Polyline({map:detailMap,strokeOpacity:.95,strokeWeight:5});
+    }else{
+      google.maps.event.trigger(detailMap,"resize");
+    }
+    detailMarkers.forEach(function(m){m.setMap(null);});detailMarkers=[];
+    var path=pts.map(function(p){return {lat:p[0],lng:p[1]};}),bounds=new google.maps.LatLngBounds();
+    path.forEach(function(ll){bounds.extend(ll);});
+    detailPoly.setOptions({strokeColor:cfg.color,path:path});
+    detailMarkers.push(new google.maps.Marker({map:detailMap,position:path[0],label:{text:"A",color:"#fff",fontSize:"11px",fontWeight:"700"},icon:{path:google.maps.SymbolPath.CIRCLE,scale:10,fillColor:"#2e9e5b",fillOpacity:1,strokeColor:"#fff",strokeWeight:2}}));
+    detailMarkers.push(new google.maps.Marker({map:detailMap,position:path[path.length-1],label:{text:"B",color:"#fff",fontSize:"11px",fontWeight:"700"},icon:{path:google.maps.SymbolPath.CIRCLE,scale:10,fillColor:"#d1453b",fillOpacity:1,strokeColor:"#fff",strokeWeight:2}}));
+    splits.slice(0,25).forEach(function(sp){
+      detailMarkers.push(new google.maps.Marker({map:detailMap,position:{lat:sp.lat,lng:sp.lng},label:{text:String(sp.km),color:"#fff",fontSize:"10px",fontWeight:"700"},icon:{path:google.maps.SymbolPath.CIRCLE,scale:8,fillColor:"#1d2530",fillOpacity:.9,strokeColor:"#fff",strokeWeight:1.5}}));
+    });
+    detailMap.fitBounds(bounds,36);
+  });
+}
+function openRouteModal(id){
+  var queued=acts.queue.find(function(x){return x.id===id;});
+  var base=actsCache[id]||queued||acts.list.find(function(x){return x.id===id;});
+  if(!base)return;
+  $("rmDel").setAttribute("data-sure","");$("rmDel").textContent="Delete route";
+  $("routeModal").hidden=false;pushNav("routemodal");
+  drawDetailRoute(base);
+  if(!actsCache[id]&&!queued&&navigator.onLine){
+    api("GET","/api/activities/"+id).then(function(full){actsCache[id]=full;if(!$("routeModal").hidden&&activeDetailAct&&activeDetailAct.id===id)drawDetailRoute(full);}).catch(function(){});
+  }
+}
+function hideRouteModal(){$("routeModal").hidden=true;}
+function closeRouteModal(){if(!backNav("routemodal"))hideRouteModal();}
+function downloadGPX(act){
+  if(!act)return;
+  var pts=act.points||[],startMs=Date.parse(act.start)||Date.now();
+  var esc=function(s){return String(s||"").replace(/[<>&'"]/g,"");};
+  var trkpts=pts.map(function(p){
+    var iso=new Date(startMs+(p[2]||0)*1000).toISOString();
+    return '<trkpt lat="'+p[0]+'" lon="'+p[1]+'">'+(p[3]!=null?'<ele>'+p[3]+'</ele>':'')+'<time>'+iso+'</time></trkpt>';
+  }).join("\n");
+  var xml='<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="SweatFitLog"><trk><name>'+esc(act.title)+'</name><type>'+esc(act.type)+'</type><trkseg>\n'+trkpts+'\n</trkseg></trk></gpx>';
+  var blob=new Blob([xml],{type:"application/gpx+xml"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="sweatfitlog-"+act.date+"-"+act.type+".gpx";document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url);},1000);
+}
+function initTrackView(){updateTrackControls();renderTrackHistory();initLiveMap();}
+
+/* wire GPS buttons */
+Array.prototype.forEach.call(document.querySelectorAll("#actTabs .tab"),function(b){
+  b.onclick=function(){if(gpsTrack)return;selAct=b.getAttribute("data-act");updateTrackControls();syncLiveMapPath();};
+});
+Array.prototype.forEach.call(document.querySelectorAll("#actFilters .chip"),function(b){
+  b.onclick=function(){actFilter=b.getAttribute("data-filter");renderTrackHistory();};
+});
+$("btnMapType").onclick=function(){mapTypeIdx=(mapTypeIdx+1)%MAP_TYPES.length;$("btnMapType").textContent=MAP_TYPES[mapTypeIdx][1];if(liveMap)liveMap.setMapTypeId(MAP_TYPES[mapTypeIdx][0]);};
+$("btnRecenter").onclick=function(){liveFollow=true;$("btnRecenter").classList.add("on");if(liveMap&&liveMarker&&liveMarker.getPosition())liveMap.panTo(liveMarker.getPosition());};
+$("trkStart").onclick=startGpsActivity;
+$("trkPause").onclick=togglePauseGps;
+$("trkFinish").onclick=openSaveGps;
+$("trkDiscard").onclick=discardGps;
+$("trkResumeFromSave").onclick=function(){$("trkSaveBox").hidden=true;togglePauseGps();};
+$("trkConfirmSave").onclick=confirmSaveGps;
+$("gpsBarOpen").onclick=$("gpsBarMap").onclick=function(){if(section!=="track"){pushNav("track");showSection("track");}};
+$("dgOpenTrack").onclick=function(){pushNav("track");showSection("track");};
+$("rmClose").onclick=closeRouteModal;
+$("rmGpx").onclick=function(){downloadGPX(activeDetailAct);};
+$("rmDel").onclick=function(){
+  var btn=this;if(!activeDetailAct)return;
+  if(btn.getAttribute("data-sure")!=="1"){btn.setAttribute("data-sure","1");btn.textContent="Tap again to delete";setTimeout(function(){btn.setAttribute("data-sure","");btn.textContent="Delete route";},3000);return;}
+  var id=activeDetailAct.id;
+  api("DELETE","/api/activities/"+id).then(function(){
+    acts.list=acts.list.filter(function(x){return x.id!==id;});acts.queue=acts.queue.filter(function(x){return x.id!==id;});delete actsCache[id];
+    saveActs();closeRouteModal();renderTrackHistory();renderDashGps();toast("Route deleted.");
+  }).catch(function(e){if(e&&e.status===401){sessionExpired();return;}toast(e.status?e.message:"Connect to the internet to delete.");});
+};
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden&&gpsTrack)saveLiveTrack();
+  else if(!document.hidden&&gpsTrack&&gpsTrack.status==="running")requestWakeLock();
+});
 
 /* ---------- start ---------- */
 (function initHistory(){      // baseline [root, home] so the first Back press can be intercepted
