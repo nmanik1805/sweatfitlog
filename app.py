@@ -817,7 +817,8 @@ def iso_z(d):
 
 def session_public(x):
     return {"id": x["id"], "week": x["week"], "day": x["day"], "idx": x["idx"], "name": x["name"],
-            "start": iso_z(x["start"]), "end": iso_z(x["end"]), "seconds": x["seconds"], "date": x["date"]}
+            "start": iso_z(x["start"]), "end": iso_z(x["end"]), "seconds": x["seconds"], "date": x["date"],
+            "location": x.get("location", "")}
 
 
 @app.post("/api/sessions")
@@ -843,18 +844,25 @@ def add_session():
     start, end, now = parse_dt(data.get("start")), parse_dt(data.get("end")), utcnow()
     if not start or not end or end <= start:
         return {"error": "End time must be after the start time."}, 400
-    secs = int((end - start).total_seconds())
+    span = int((end - start).total_seconds())
+    try:
+        secs = int(round(float(data.get("seconds", span))))   # active time: paused time is not counted
+    except (TypeError, ValueError):
+        secs = span
+    secs = min(secs, span + 2)
     if secs < MIN_SESSION_SECONDS:
         return {"error": "That timing is too short to save."}, 400
     if secs > MAX_SESSION_SECONDS:
         return {"error": "An exercise cannot be longer than 6 hours."}, 400
     if end > now + timedelta(minutes=5) or start < now - timedelta(days=15):
         return {"error": "Those times are not valid."}, 400
+    loc = str(data.get("location") or "").strip()[:120]
     pid = u["profile_id"]
     if sessions.count_documents({"user": pid}) >= 3000:
         return {"error": "Session limit reached."}, 400
     doc = {"_id": f"{pid}:{sid}", "user": pid, "id": sid, "week": week, "day": day, "idx": idx, "name": name,
-           "start": start, "end": end, "seconds": secs, "date": activity_date(data.get("date")), "created": now}
+           "start": start, "end": end, "seconds": secs, "date": activity_date(data.get("date")), "created": now,
+           "location": loc}
     try:
         sessions.insert_one(doc)
     except DuplicateKeyError:
@@ -968,6 +976,7 @@ def gps_summary(x):
         "calories": x.get("calories", 0),
         "elevation_gain_m": x.get("elevation_gain_m", 0),
         "point_count": x.get("point_count", 0),
+        "location": x.get("location", ""),
         "preview": x.get("preview", []),
         "date": x["date"],
     }
@@ -989,6 +998,7 @@ def add_activity():
         return {"error": "Activity must be walking, running, or cycling."}, 400
     title = str(data.get("title") or atype.capitalize()).strip()[:80]
     notes = str(data.get("notes") or "").strip()[:300]
+    location_label = str(data.get("location") or "").strip()[:120]
     start, end, now = parse_dt(data.get("start")), parse_dt(data.get("end")), utcnow()
     if not start or not end or end <= start:
         return {"error": "End time must be after the start time."}, 400
@@ -1022,6 +1032,7 @@ def add_activity():
         "type": atype,
         "title": title,
         "notes": notes,
+        "location": location_label,
         "start": start,
         "end": end,
         "seconds": secs,
@@ -1119,7 +1130,8 @@ def new_token():
 def activity_snapshot(g):
     return {"type": g["type"], "distance_m": g["distance_m"], "seconds": g["seconds"],
             "avg_pace_sec_km": g.get("avg_pace_sec_km"), "avg_speed_kmh": g.get("avg_speed_kmh", 0),
-            "calories": g.get("calories", 0), "elevation_gain_m": g.get("elevation_gain_m", 0), "start": iso_z(g["start"])}
+            "calories": g.get("calories", 0), "elevation_gain_m": g.get("elevation_gain_m", 0), "start": iso_z(g["start"]),
+            "location": g.get("location", "")}
 
 
 def daily_snapshot(pid, day_iso):
@@ -1182,7 +1194,8 @@ def create_post():
         sx = sessions.find_one({"_id": f"{pid}:{ref}", "user": pid})
         if not sx:
             return {"error": "Timing not found yet."}, 404  # the phone retries after it has uploaded
-        snap = {"name": sx["name"], "seconds": sx["seconds"], "start": iso_z(sx["start"]), "end": iso_z(sx["end"])}
+        snap = {"name": sx["name"], "seconds": sx["seconds"], "start": iso_z(sx["start"]), "end": iso_z(sx["end"]),
+                "location": sx.get("location", "")}
         day = sx["date"]
         title = title or sx["name"]
     else:
@@ -1309,6 +1322,8 @@ def render_public(p, first):
             cells.append((TYPE_LABEL.get(t, t).title() + "s", f"{v['distance_m'] / 1000:.1f} km"))
     stats = "".join(f'<div class="c"><b>{escape(v)}</b><span>{escape(k)}</span></div>' for k, v in cells[:4])
     title, caption = escape(p["title"]), escape(p.get("caption", ""))
+    place = escape(snap.get("location", "") or "")
+    place_html = f'<div class="who">&#128205; {place}</div>' if place else ""
     svg = route_svg(p.get("route") or [])
     cap_html = f'<p class="cap">{caption}</p>' if caption else ""
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
@@ -1325,7 +1340,7 @@ def render_public(p, first):
 .note{{text-align:center;color:#6b7685;font-size:.72rem;margin:10px 0 24px}}</style></head><body>
 <div class="top">SweatFitLog</div>
 <div class="card"><div class="who">{escape(first)} &middot; {escape(kind_label)} &middot; {escape(p['date'])}</div>
-<h1>{title}</h1>{cap_html}{svg}<div class="stats">{stats}</div>
+<h1>{title}</h1>{place_html}{cap_html}{svg}<div class="stats">{stats}</div>
 <a class="cta" href="/">Track your own workouts on SweatFitLog</a></div>
 <div class="note">Route start and end are hidden for privacy.</div></body></html>"""
 
