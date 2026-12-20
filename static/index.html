@@ -2519,7 +2519,39 @@ function getElapsedSec(t){
   var ms=t.activeMs+(t.status==="running"&&t.segStartMs?(Date.now()-t.segStartMs):0);
   return Math.max(0,Math.floor(ms/1000));
 }
+/* ---- native Android app (Capacitor): a foreground service keeps GPS running with the screen off ---- */
+var CAP=window.Capacitor||null;
+var NATIVE_APP=!!(CAP&&((typeof CAP.isNativePlatform==="function"&&CAP.isNativePlatform())||(typeof CAP.getPlatform==="function"&&CAP.getPlatform()!=="web")))||/SweatFitLogApp/.test(navigator.userAgent);
+function nativeBG(){try{return (CAP&&CAP.Plugins&&CAP.Plugins.BackgroundGeolocation)||(CAP&&CAP.registerPlugin&&CAP.registerPlugin("BackgroundGeolocation"))||null;}catch(e){return null;}}
+var bgWatcherId=null,bgToken=0;
+function startNativeWatch(BG){
+  if(bgWatcherId!==null)return;                         // already running (for example after the app comes back to the front)
+  var token=++bgToken,noun=(ACT_CFG[gpsTrack?gpsTrack.type:selAct]||ACT_CFG.walking).noun.toLowerCase();
+  setGpsPill("Acquiring GPS...","");
+  BG.addWatcher({
+    backgroundTitle:"SweatFitLog is recording your "+noun,
+    backgroundMessage:"Tap to return to your activity.",
+    requestPermissions:true,stale:false,distanceFilter:3
+  },function(loc,err){
+    if(err){
+      if(err.code==="NOT_AUTHORIZED"){setGpsPill("Location denied","bad");if(window.confirm("SweatFitLog needs location permission (choose 'Allow all the time' for tracking with the screen off). Open settings now?"))BG.openSettings();}
+      else onGpsError({code:2});
+      return;
+    }
+    if(!loc)return;
+    onGpsPosition({coords:{latitude:loc.latitude,longitude:loc.longitude,accuracy:loc.accuracy,altitude:loc.altitude,altitudeAccuracy:loc.altitudeAccuracy}});
+  }).then(function(id){
+    if(token!==bgToken){try{BG.removeWatcher({id:id});}catch(e){}return;}   // stopped before the watcher was ready
+    bgWatcherId=id;
+  }).catch(function(){setGpsPill("GPS unavailable","bad");});
+}
 function startGpsSensors(){
+  var BG=NATIVE_APP?nativeBG():null;
+  if(BG){
+    requestWakeLock();startNativeWatch(BG);
+    clearInterval(gpsTickTimer);gpsTickTimer=setInterval(updateLiveMetrics,1000);
+    return;
+  }
   stopGpsWatch();requestWakeLock();
   if(!navigator.geolocation){setGpsPill("GPS unsupported","bad");return;}
   setGpsPill("Acquiring GPS...","");
@@ -2529,6 +2561,8 @@ function startGpsSensors(){
 }
 function stopGpsWatch(){
   if(gpsWatchId!==null){try{navigator.geolocation.clearWatch(gpsWatchId);}catch(e){}gpsWatchId=null;}
+  bgToken++;
+  if(bgWatcherId!==null){var BG=nativeBG();try{if(BG)BG.removeWatcher({id:bgWatcherId});}catch(e){}bgWatcherId=null;}
   clearInterval(gpsTickTimer);gpsTickTimer=null;releaseWakeLock();
 }
 function onGpsError(err){

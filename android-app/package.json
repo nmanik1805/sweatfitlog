@@ -1,0 +1,20 @@
+{
+  "name": "sweatfitlog-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Android app shell (Capacitor) for SweatFitLog with background GPS tracking",
+  "scripts": {
+    "configure": "node scripts/configure.js",
+    "android:add": "cap add android && python3 scripts/patch_android.py",
+    "android:sync": "cap sync android",
+    "android:open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor-community/background-geolocation": "^1.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0"
+  }
+}
