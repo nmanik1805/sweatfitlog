@@ -211,6 +211,48 @@ a.btn{text-align:center;text-decoration:none}
 .gpsbar{border-color:var(--ok)}
 .gpsbar.lifted{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 
+/* ===== Strava-style full-screen map while recording a walk / run / ride ===== */
+#gpsArea.gfull{position:fixed;inset:0;height:100dvh;z-index:52;background:#12161c;color:#f2f4f7;overflow:hidden;
+  --card:#16191f;--bg:#0f1318;--text:#f2f4f7;--muted:#9aa4b2;--line:#2a323d;--accent:#5b9dff;color-scheme:dark}
+#gpsArea[hidden]{display:none}
+#gpsArea .gmap{position:absolute;inset:0}
+#gpsArea .gtop{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none;z-index:6}
+#gpsArea .gtop>*{pointer-events:auto}
+#gpsArea .gspacer{width:44px;height:44px;pointer-events:none}
+.gcirc{width:44px;height:44px;border-radius:50%;border:none;background:#0b0d10;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45);padding:0}
+.gcirc svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.gcirc.on{color:#5b9dff}
+#gpsArea .gdock{position:absolute;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;padding:0 12px;display:flex;flex-direction:column;gap:10px;pointer-events:none;z-index:6}
+#gpsArea .gdock>*{pointer-events:auto}
+#gpsArea .gside{align-self:flex-end;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+#gpsArea .gside>*{pointer-events:auto}
+.gcard{background:#0b0d10;border-radius:14px;padding:12px 14px 14px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+.ghd{position:relative;display:flex;justify-content:center;align-items:center;min-height:24px}
+.gttl{text-align:center;min-width:0;padding:0 36px}
+.gttl b{display:block;font-size:.92rem;font-weight:600;color:#cfd5de}
+.gttl small{display:block;font-size:.68rem;color:#8b95a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gx{position:absolute;right:-4px;top:-4px;width:36px;height:36px;border:none;background:none;color:#cfd5de;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.gx svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.gstats{display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:end;gap:6px;text-align:center;margin-top:6px}
+.gstats b{display:block;font-size:1.7rem;font-weight:700;line-height:1.1;color:#fff;font-variant-numeric:tabular-nums}
+.gstats .big b{font-size:3rem;line-height:1}
+.gstats span{display:block;font-size:.7rem;color:#aab3c0;margin-top:3px}
+.gmore{margin-top:10px;padding-top:4px;border-top:1px solid #232a33}
+.gsheet{background:#0b0d10;border-radius:18px 18px 0 0;padding:8px 14px calc(14px + env(safe-area-inset-bottom,0px));margin:0 -12px;max-height:62vh;overflow:auto;box-shadow:0 -4px 18px rgba(0,0,0,.4)}
+.ggrab{width:36px;height:4px;border-radius:99px;background:#d6dae0;margin:2px auto 12px}
+.gbtns{display:flex;gap:10px}
+.gbtn{flex:1;border:none;border-radius:99px;padding:16px;font:inherit;font-size:1.05rem;font-weight:700;color:#fff;cursor:pointer}
+.gbtn.go{background:#fc4c02}
+.gbtn.dk{background:#2a2f37;display:none}
+.gctl.paused .gbtn.dk{display:block}
+#trkPause::before{content:"\275A\275A\00a0";font-size:.8em;letter-spacing:-2px;margin-right:4px}
+.gctl.paused #trkPause::before{content:"\25B6\00a0";letter-spacing:0;margin-right:0}
+.glink{display:block;margin:10px auto 0;background:none;border:none;color:#9aa4b2;font:inherit;font-size:.85rem;cursor:pointer;text-decoration:underline}
+#gpsArea .gpspill{background:#0b0d10;border-color:#2a323d;color:#e8ecf1}
+#gpsArea.saving .gcard,#gpsArea.saving .gside{display:none}
+#gpsArea .savebox{margin-top:0;background:none;border:none;padding:0}
+body:has(#gpsArea:not([hidden])) .toast{bottom:calc(300px + env(safe-area-inset-bottom,0px))}
+
 /* ===== Strava-style layout ===== */
 body.has-nav{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 body.has-nav.bar-r,body.has-nav.bar-g{padding-bottom:calc(152px + env(safe-area-inset-bottom,0px))}
@@ -425,26 +467,63 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
 
         <div class="locline" id="locLine" hidden></div>
 
-        <div id="gpsArea" hidden>
-          <div class="mapbox">
+        <div id="gpsArea" class="gfull" hidden>
+          <div class="gmap">
             <div id="trackMap" class="mapcanvas"></div>
-            <div class="mapovl">
-              <span class="gpspill" id="gpsPill">GPS idle</span>
-              <div class="mapctrls">
-                <button class="mapbtn" id="btnMapType" type="button">Map</button>
-                <button class="mapbtn on" id="btnRecenter" type="button">Center</button>
-              </div>
-            </div>
             <div class="mapnote" id="trackMapFallback" hidden></div>
           </div>
-          <div class="stat">
-            <div><b id="tDur">00:00</b><span>Duration</span></div>
-            <div><b id="tDist">0.00</b><span>km</span></div>
-            <div><b id="tPace">--:--</b><span id="tPaceLbl">min/km</span></div>
-            <div><b id="tCal">0</b><span>kcal</span></div>
+          <div class="gtop">
+            <button class="gcirc" id="gBack" type="button" aria-label="Back to home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <span class="gpspill" id="gpsPill">GPS idle</span>
+            <span class="gspacer"></span>
           </div>
-          <div class="kv"><span id="tSubLbl">Avg speed</span><b id="tSubVal">0.0 km/h</b></div>
-          <div class="kv"><span>Elevation gain</span><b id="tElev">0 m</b></div>
+          <div class="gdock">
+            <div class="gside">
+              <button class="gcirc" id="btnMapType" type="button" aria-label="Change map type" title="Map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 16.5l9 5 9-5"/></svg></button>
+              <button class="gcirc on" id="btnRecenter" type="button" aria-label="Centre on me" title="Centre on me"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M15.5 8.5l-2 5-5 2 2-5z" fill="currentColor"/></svg></button>
+            </div>
+            <div class="gcard">
+              <div class="ghd">
+                <div class="gttl"><b id="gTitle">Walk</b><small id="gLoc"></small></div>
+                <button class="gx" id="gExpand" type="button" aria-label="Show more numbers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
+              </div>
+              <div class="gstats">
+                <div><b id="tDur">00:00</b><span>Time</span></div>
+                <div class="big"><b id="tDist">0.00</b><span>Distance (km)</span></div>
+                <div><b id="tPace">--:--</b><span id="tPaceLbl">Pace (min/km)</span></div>
+              </div>
+              <div class="gmore" id="gMore" hidden>
+                <div class="kv"><span>Calories (kcal)</span><b id="tCal">0</b></div>
+                <div class="kv"><span>Elevation gain</span><b id="tElev">0 m</b></div>
+                <div class="kv"><span id="tSubLbl">Avg speed</span><b id="tSubVal">0.0 km/h</b></div>
+              </div>
+            </div>
+            <div class="gsheet">
+              <div class="ggrab"></div>
+              <div id="trkCtrlRun" class="gctl" hidden>
+                <div class="gbtns">
+                  <button class="gbtn go" id="trkPause" type="button">Pause</button>
+                  <button class="gbtn dk" id="trkFinish" type="button">Finish</button>
+                </div>
+                <button class="glink" id="trkDiscard" type="button">Discard activity</button>
+              </div>
+        <div class="savebox" id="trkSaveBox" hidden>
+          <h2>Save activity</h2>
+          <div class="hint" id="trkSummary"></div>
+          <label class="f" for="trkTitle">Title</label>
+          <input id="trkTitle" maxlength="80" placeholder="Morning Run">
+          <label class="f" for="trkNotes">Notes (optional)</label>
+          <input id="trkNotes" maxlength="300" placeholder="How did it feel?">
+        <label class="chk"><input type="checkbox" id="trkPost" checked> <span>Post to my feed</span></label>
+        <label class="f" for="trkVis">Who can see the post</label>
+        <select id="trkVis"><option value="me">Only me</option><option value="link">Anyone with the link</option></select>
+          <div class="row2" style="margin-top:12px">
+            <button class="btn secondary" id="trkResumeFromSave" type="button" style="margin-top:0">Resume</button>
+            <button class="btn" id="trkConfirmSave" type="button" style="margin-top:0">Save route</button>
+          </div>
+        </div>
+            </div>
+          </div>
         </div>
 
         <div class="resbox" id="exResult" hidden></div>
@@ -461,29 +540,6 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
 
         <div id="trkCtrlIdle">
           <button class="btn startbtn" id="trkStart" type="button">Start Walking</button>
-        </div>
-        <div id="trkCtrlRun" hidden>
-          <div class="row2" style="margin-top:10px">
-            <button class="btn secondary" id="trkPause" type="button" style="margin-top:0">Pause</button>
-            <button class="btn danger" id="trkFinish" type="button" style="margin-top:0">Finish</button>
-          </div>
-          <div style="text-align:center;margin-top:4px"><button class="link" id="trkDiscard" type="button">Discard activity</button></div>
-        </div>
-
-        <div class="savebox" id="trkSaveBox" hidden>
-          <h2>Save activity</h2>
-          <div class="hint" id="trkSummary"></div>
-          <label class="f" for="trkTitle">Title</label>
-          <input id="trkTitle" maxlength="80" placeholder="Morning Run">
-          <label class="f" for="trkNotes">Notes (optional)</label>
-          <input id="trkNotes" maxlength="300" placeholder="How did it feel?">
-        <label class="chk"><input type="checkbox" id="trkPost" checked> <span>Post to my feed</span></label>
-        <label class="f" for="trkVis">Who can see the post</label>
-        <select id="trkVis"><option value="me">Only me</option><option value="link">Anyone with the link</option></select>
-          <div class="row2" style="margin-top:12px">
-            <button class="btn secondary" id="trkResumeFromSave" type="button" style="margin-top:0">Resume</button>
-            <button class="btn" id="trkConfirmSave" type="button" style="margin-top:0">Save route</button>
-          </div>
         </div>
         <div class="hint" style="margin-top:8px">Your location is saved when you start. Walking, running and cycling also show a live map. Keep location on and the screen awake for accurate tracking.</div>
       </div>
@@ -2094,10 +2150,20 @@ function pullSess(){
     sess.list=list;sortSess();saveSess();indexSess();refreshView();
   }).catch(function(e){if(e&&e.status===401)sessionExpired();});
 }
+function applyUntick(u){       // the server says this plan exercise is no longer done on that day: make the plan show it
+  if(!u)return;
+  delete state.done[k(u.week,u.day,u.idx)];
+  state.pending=state.pending.filter(function(p){return !(p.w===u.week&&p.d===u.day&&p.i===u.idx);});
+  save();render();scheduleStats();
+}
+function dropSessionLocal(id,res){
+  sess.list=sess.list.filter(function(s){return s.id!==id;});sess.queue=sess.queue.filter(function(s){return s.id!==id;});
+  posts.list=posts.list.filter(function(p){return !(p.kind==="session"&&p.ref===id);});posts.queue=posts.queue.filter(function(p){return !(p.kind==="session"&&p.ref===id);});
+  savePosts();saveSess();indexSess();applyUntick(res&&res.unticked);refreshView();
+}
 function deleteSession(id){
-  api("DELETE","/api/sessions/"+id).then(function(){
-    sess.list=sess.list.filter(function(s){return s.id!==id;});sess.queue=sess.queue.filter(function(s){return s.id!==id;});posts.list=posts.list.filter(function(p){return !(p.kind==="session"&&p.ref===id);});savePosts();
-    saveSess();indexSess();refreshView();
+  api("DELETE","/api/sessions/"+id).then(function(res){
+    dropSessionLocal(id,res);
   }).catch(function(e){if(e&&e.status===401){sessionExpired();return;}toast(e.status?e.message:"You are offline. Connect to the internet to delete.");});
 }
 
@@ -2284,6 +2350,7 @@ var DARK_MAP_STYLE=[
 var mapsApiKey="",mapsPromise=null,mapsFailed=false;
 var liveMap=null,livePoly=null,liveMarker=null,liveAccCircle=null,liveStartMarker=null,liveFollow=true,mapTypeIdx=0;
 var MAP_TYPES=[["roadmap","Map"],["hybrid","Satellite"],["terrain","Terrain"]];
+var IS_TOUCH=(window.matchMedia&&matchMedia("(pointer:coarse)").matches)||("ontouchstart" in window);   // phones pinch to zoom: no +/- buttons there
 var detailMap=null,detailPoly=null,detailMarkers=[],activeDetailAct=null;
 var acts={list:[],queue:[]},actsCache={},flushingA=false,actFilter="all";
 var gpsTrack=null,gpsWatchId=null,gpsTickTimer=null,wakeLockObj=null,selAct="walking";
@@ -2406,7 +2473,7 @@ function initLiveMap(){
     $("trackMapFallback").hidden=true;
     if(!liveMap){
       liveMap=new google.maps.Map($("trackMap"),{
-        center:{lat:13.0827,lng:80.2707},zoom:15,disableDefaultUI:true,zoomControl:true,
+        center:{lat:13.0827,lng:80.2707},zoom:17,disableDefaultUI:true,zoomControl:!IS_TOUCH,clickableIcons:false,
         gestureHandling:"greedy",mapTypeId:MAP_TYPES[mapTypeIdx][0],styles:isDarkUI()?DARK_MAP_STYLE:[]
       });
       liveMap.addListener("dragstart",function(){liveFollow=false;$("btnRecenter").classList.remove("on");});
@@ -2507,10 +2574,10 @@ function updateLiveMetrics(){
   $("tDur").textContent=fmtStopwatch(sec);
   $("tDist").textContent=km.toFixed(2);
   if(cfg.unit==="speed"){
-    $("tPace").textContent=kmh.toFixed(1);$("tPaceLbl").textContent="km/h";
+    $("tPace").textContent=kmh.toFixed(1);$("tPaceLbl").textContent="Speed (km/h)";
     $("tSubLbl").textContent="Avg pace";$("tSubVal").textContent=fmtPace(pace)+" /km";
   }else{
-    $("tPace").textContent=fmtPace(pace);$("tPaceLbl").textContent="min/km";
+    $("tPace").textContent=fmtPace(pace);$("tPaceLbl").textContent="Pace (min/km)";
     $("tSubLbl").textContent="Avg speed";$("tSubVal").textContent=kmh.toFixed(1)+" km/h";
   }
   $("tCal").textContent=cal;
@@ -2543,7 +2610,11 @@ function updateTrackControls(){
   $("trkCtrlIdle").hidden=busy;
   $("trkCtrlRun").hidden=!gpsOn||!$("trkSaveBox").hidden;
   $("trkStart").textContent=kind==="ex"?"Start":"Start "+(ACT_CFG[selAct]||ACT_CFG.walking).label;
-  $("trkPause").textContent=(gpsTrack&&gpsTrack.status==="paused")?"Resume":"Pause";
+  var isPaused=!!(gpsTrack&&gpsTrack.status==="paused");
+  $("trkPause").textContent=isPaused?"Resume":"Pause";
+  $("trkCtrlRun").classList.toggle("paused",isPaused);                 // Finish only appears once paused (like Strava)
+  $("gpsArea").classList.toggle("saving",!$("trkSaveBox").hidden);
+  if(gpsTrack){$("gTitle").textContent=ACT_CFG[gpsTrack.type].noun;$("gLoc").textContent=gpsTrack.location||"";}
   updateLiveMetrics();
 }
 function updateGpsBar(){
@@ -2716,7 +2787,7 @@ function drawDetailRoute(act){
     }
     $("routeModalFallback").hidden=true;
     if(!detailMap){
-      detailMap=new google.maps.Map($("routeModalMap"),{center:{lat:pts[0][0],lng:pts[0][1]},zoom:15,disableDefaultUI:true,zoomControl:true,styles:isDarkUI()?DARK_MAP_STYLE:[]});
+      detailMap=new google.maps.Map($("routeModalMap"),{center:{lat:pts[0][0],lng:pts[0][1]},zoom:15,disableDefaultUI:true,zoomControl:!IS_TOUCH,clickableIcons:false,styles:isDarkUI()?DARK_MAP_STYLE:[]});
       detailPoly=new google.maps.Polyline({map:detailMap,strokeOpacity:.95,strokeWeight:5});
     }else{
       google.maps.event.trigger(detailMap,"resize");
@@ -2777,7 +2848,9 @@ $("actPick").onchange=function(){
 Array.prototype.forEach.call(document.querySelectorAll("#actFilters .chip"),function(b){
   b.onclick=function(){actFilter=b.getAttribute("data-filter");renderTrackHistory();};
 });
-$("btnMapType").onclick=function(){mapTypeIdx=(mapTypeIdx+1)%MAP_TYPES.length;$("btnMapType").textContent=MAP_TYPES[mapTypeIdx][1];if(liveMap)liveMap.setMapTypeId(MAP_TYPES[mapTypeIdx][0]);};
+$("btnMapType").onclick=function(){mapTypeIdx=(mapTypeIdx+1)%MAP_TYPES.length;$("btnMapType").title=MAP_TYPES[mapTypeIdx][1];toast("Map type: "+MAP_TYPES[mapTypeIdx][1]);if(liveMap)liveMap.setMapTypeId(MAP_TYPES[mapTypeIdx][0]);};
+$("gBack").onclick=function(){goTab("home");};
+$("gExpand").onclick=function(){var m=$("gMore");m.hidden=!m.hidden;};
 $("btnRecenter").onclick=function(){liveFollow=true;$("btnRecenter").classList.add("on");if(liveMap&&liveMarker&&liveMarker.getPosition())liveMap.panTo(liveMarker.getPosition());};
 $("trkStart").onclick=function(){if(selKind()==="gps")startGpsActivity();else startRecordedExercise();};
 $("trkPause").onclick=togglePauseGps;
@@ -2928,9 +3001,16 @@ $("pmSave").onclick=function(){
 };
 $("pmDelete").onclick=function(){
   var c=pmCtx,btn=this;if(!c||!c.post)return;
-  if(btn.getAttribute("data-sure")!=="1"){btn.setAttribute("data-sure","1");btn.textContent="Tap again to delete the post";setTimeout(function(){btn.setAttribute("data-sure","");btn.textContent="Delete post";},3000);return;}
-  api("DELETE","/api/posts/"+c.post.id).then(function(){
-    posts.list=posts.list.filter(function(x){return x.id!==c.post.id;});savePosts();closePostComposer();toast("Post deleted");refreshView();
+  if(btn.getAttribute("data-sure")!=="1"){btn.setAttribute("data-sure","1");btn.textContent=c.post.kind==="daily"?"Tap again to delete the post":"Tap again to delete post and exercise";setTimeout(function(){btn.setAttribute("data-sure","");btn.textContent="Delete post";},3000);return;}
+  var post=c.post;
+  api("DELETE","/api/posts/"+post.id).then(function(res){
+    posts.list=posts.list.filter(function(x){return x.id!==post.id;});savePosts();
+    if(post.kind==="session"){dropSessionLocal(post.ref,res);}                      // the timed exercise is deleted too, and the plan is un-ticked if it was the only one that day
+    else if(post.kind==="activity"){
+      acts.list=acts.list.filter(function(x){return x.id!==post.ref;});acts.queue=acts.queue.filter(function(x){return x.id!==post.ref;});delete actsCache[post.ref];
+      saveActs();renderTrackHistory();renderDashGps();scheduleStats();
+    }
+    closePostComposer();toast(post.kind==="daily"?"Post deleted":"Post and exercise deleted");refreshView();
   }).catch(function(e){if(e&&e.status===401){sessionExpired();return;}setMsg("pmMsg",e.status?e.message:"You are offline.");});
 };
 

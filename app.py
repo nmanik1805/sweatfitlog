@@ -879,14 +879,34 @@ def list_sessions():
     return jsonify({"sessions": [session_public(x) for x in rows]})
 
 
+def remove_session(pid, sid):
+    """Deletes one timed exercise (and any post about it). If that was the last timing of that plan
+    exercise on that day, the exercise is un-ticked in the plan and the workout-day count goes down.
+    Returns {"week", "day", "idx", "date"} when the plan tick was removed, else None."""
+    sx = sessions.find_one({"_id": f"{pid}:{sid}", "user": pid})
+    sessions.delete_one({"_id": f"{pid}:{sid}", "user": pid})
+    posts.delete_many({"user": pid, "kind": "session", "ref": sid})
+    if not sx:
+        return None
+    still_done = sessions.count_documents({"user": pid, "week": sx["week"], "day": sx["day"],
+                                           "idx": sx["idx"], "date": sx["date"]})
+    if still_done:
+        return None  # it was done at least once more that day, so it stays ticked
+    doc_id, key = f"{pid}:{sx['week']}", f"{sx['day']}-{sx['idx']}"
+    cur = user_progress.find_one({"_id": doc_id})
+    if not cur or key not in cur.get("done", {}):
+        return None
+    user_progress.update_one({"_id": doc_id}, {"$unset": {f"done.{key}": ""}, "$set": {"updated": utcnow()}})
+    credit_activity_day(pid, sx["date"], -1)
+    return {"week": sx["week"], "day": sx["day"], "idx": sx["idx"], "date": sx["date"]}
+
+
 @app.delete("/api/sessions/<sid>")
 def delete_session(sid):
     u = current_user()
     if not u:
         return unauthorized()
-    sessions.delete_one({"_id": f"{u['profile_id']}:{sid}", "user": u["profile_id"]})
-    posts.delete_many({"user": u["profile_id"], "kind": "session", "ref": sid})
-    return {"ok": True}
+    return {"ok": True, "unticked": remove_session(u["profile_id"], sid)}
 
 
 # ---------------- Google Maps config & GPS activities (Strava-style) ----------------
@@ -1056,6 +1076,16 @@ def add_activity():
     return jsonify({"ok": True, "activity": gps_summary(doc)}), 201
 
 
+def remove_gps_activity(pid, aid):
+    """Deletes one GPS activity, its posts, and its workout-day credit."""
+    doc = gps_activities.find_one({"_id": f"{pid}:{aid}", "user": pid}, {"points": 0})
+    gps_activities.delete_one({"_id": f"{pid}:{aid}", "user": pid})
+    if doc:
+        if doc.get("seconds", 0) >= 60:
+            credit_activity_day(pid, doc["date"], -1)
+        posts.delete_many({"user": pid, "kind": "activity", "ref": aid})
+
+
 @app.get("/api/activities")
 def list_activities():
     u = current_user()
@@ -1083,13 +1113,7 @@ def delete_activity(aid):
     u = current_user()
     if not u:
         return unauthorized()
-    pid = u["profile_id"]
-    doc = gps_activities.find_one({"_id": f"{pid}:{aid}", "user": pid}, {"points": 0})
-    gps_activities.delete_one({"_id": f"{pid}:{aid}", "user": pid})
-    if doc:
-        if doc.get("seconds", 0) >= 60:
-            credit_activity_day(pid, doc["date"], -1)
-        posts.delete_many({"user": pid, "kind": "activity", "ref": aid})
+    remove_gps_activity(u["profile_id"], aid)
     return {"ok": True}
 
 
@@ -1267,8 +1291,16 @@ def delete_post(post_id):
     u = current_user()
     if not u:
         return unauthorized()
-    posts.delete_one({"_id": f"{u['profile_id']}:{post_id}", "user": u["profile_id"]})
-    return {"ok": True}
+    pid = u["profile_id"]
+    p = posts.find_one({"_id": f"{pid}:{post_id}", "user": pid})
+    posts.delete_one({"_id": f"{pid}:{post_id}", "user": pid})
+    unticked = None
+    if p and p.get("kind") == "session":
+        # deleting a workout post also deletes the timed exercise itself (and un-ticks the plan if needed)
+        unticked = remove_session(pid, p.get("ref"))
+    elif p and p.get("kind") == "activity":
+        remove_gps_activity(pid, p.get("ref"))   # a run, ride or walk is removed together with its post
+    return {"ok": True, "kind": p.get("kind") if p else None, "ref": p.get("ref") if p else None, "unticked": unticked}
 
 
 def _dur(s):
