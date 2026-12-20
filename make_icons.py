@@ -2,7 +2,7 @@
 from PIL import Image, ImageDraw
 
 def make(size):
-    img = Image.new("RGB", (size, size), "#fc4c02")
+    img = Image.new("RGB", (size, size), "#1f6feb")
     d = ImageDraw.Draw(img)
     s = size / 512
     # dumbbell, kept inside the central safe zone so it works as a maskable icon

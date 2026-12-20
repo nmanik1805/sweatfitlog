@@ -877,6 +877,7 @@ def delete_session(sid):
     if not u:
         return unauthorized()
     sessions.delete_one({"_id": f"{u['profile_id']}:{sid}", "user": u["profile_id"]})
+    posts.delete_many({"user": u["profile_id"], "kind": "session", "ref": sid})
     return {"ok": True}
 
 
@@ -1161,7 +1162,7 @@ def create_post():
         return {"error": "bad id"}, 400
     kind = data.get("kind")
     vis = data.get("visibility", "me")
-    if kind not in ("activity", "daily") or vis not in VISIBILITY:
+    if kind not in ("activity", "daily", "session") or vis not in VISIBILITY:
         return {"error": "bad post"}, 400
     title = str(data.get("title") or "").strip()[:80]
     caption = str(data.get("caption") or "").strip()[:500]
@@ -1176,6 +1177,14 @@ def create_post():
         snap, day = activity_snapshot(g), g["date"]
         route = trim_route(g.get("points", []))
         title = title or g["title"]
+    elif kind == "session":
+        ref = str(data.get("ref") or "")
+        sx = sessions.find_one({"_id": f"{pid}:{ref}", "user": pid})
+        if not sx:
+            return {"error": "Timing not found yet."}, 404  # the phone retries after it has uploaded
+        snap = {"name": sx["name"], "seconds": sx["seconds"], "start": iso_z(sx["start"]), "end": iso_z(sx["end"])}
+        day = sx["date"]
+        title = title or sx["name"]
     else:
         d = parse_day(data.get("date"))
         today = date.today()
@@ -1262,7 +1271,7 @@ def _pace(sec_per_km):
     return f"{s // 60}:{s % 60:02d}"
 
 
-def route_svg(route, color="#fc4c02", w=320, h=180):
+def route_svg(route, color="#1f6feb", w=320, h=180):
     if len(route) < 2:
         return ""
     lats, lngs = [p[0] for p in route], [p[1] for p in route]
@@ -1287,6 +1296,9 @@ def render_public(p, first):
         cells.append(("Avg speed", f"{snap.get('avg_speed_kmh', 0):.1f} km/h") if snap["type"] == "cycling"
                      else ("Pace", f"{_pace(snap.get('avg_pace_sec_km'))} /km"))
         kind_label = TYPE_LABEL.get(snap["type"], "Activity")
+    elif p["kind"] == "session":
+        cells = [("Time", _dur(snap["seconds"]))]
+        kind_label = "Workout"
     else:
         kind_label = "Daily activity"
         if snap.get("exercises"):
@@ -1304,12 +1316,12 @@ def render_public(p, first):
 <title>{title} - SweatFitLog</title>
 <meta property="og:title" content="{title}"><meta property="og:description" content="{escape(first)}'s {escape(kind_label.lower())} on SweatFitLog">
 <style>body{{margin:0;background:#f6f7f9;color:#1d2530;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}}
-.top{{background:#fc4c02;color:#fff;padding:14px 16px;font-weight:800;letter-spacing:.02em}}
+.top{{background:#1f6feb;color:#fff;padding:14px 16px;font-weight:800;letter-spacing:.02em}}
 .card{{max-width:520px;margin:16px auto;background:#fff;border:1px solid #e1e5ea;border-radius:14px;padding:16px}}
 .who{{color:#6b7685;font-size:.85rem}}h1{{font-size:1.4rem;margin:6px 0 4px}}.cap{{margin:8px 0;white-space:pre-wrap}}
 .stats{{display:flex;gap:8px;margin:14px 0}}.c{{flex:1;text-align:center;background:#f6f7f9;border-radius:10px;padding:10px 4px}}
 .c b{{display:block;font-size:1.15rem}}.c span{{font-size:.72rem;color:#6b7685}}
-.cta{{display:block;text-align:center;background:#fc4c02;color:#fff;text-decoration:none;font-weight:700;border-radius:12px;padding:13px;margin-top:14px}}
+.cta{{display:block;text-align:center;background:#1f6feb;color:#fff;text-decoration:none;font-weight:700;border-radius:12px;padding:13px;margin-top:14px}}
 .note{{text-align:center;color:#6b7685;font-size:.72rem;margin:10px 0 24px}}</style></head><body>
 <div class="top">SweatFitLog</div>
 <div class="card"><div class="who">{escape(first)} &middot; {escape(kind_label)} &middot; {escape(p['date'])}</div>

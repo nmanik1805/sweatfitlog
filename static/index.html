@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <title>SweatFitLog</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#fc4c02">
+<meta name="theme-color" content="#1f6feb">
 <link rel="manifest" href="/static/manifest.json">
 <link rel="icon" href="/static/icon-192.png">
 <link rel="apple-touch-icon" href="/static/icon-192.png">
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--text:#1d2530;--muted:#6b7685;--line:#e1e5ea;--accent:#fc4c02;--ok:#2e9e5b;--okbg:#e3f5ea;--track:#e6e9ee;
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2530;--muted:#6b7685;--line:#e1e5ea;--accent:#1f6feb;--ok:#2e9e5b;--okbg:#e3f5ea;--track:#e6e9ee;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--card:#1b212a;--text:#e8ecf1;--muted:#97a3b3;--line:#2a323d;--accent:#ff7a3d;--ok:#4cc582;--okbg:#17352457;--track:#2a323d;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#12161c;--card:#1b212a;--text:#e8ecf1;--muted:#97a3b3;--line:#2a323d;--accent:#ff7a3d;--ok:#4cc582;--okbg:#17352457;--track:#2a323d;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--card:#1b212a;--text:#e8ecf1;--muted:#97a3b3;--line:#2a323d;--accent:#5b9dff;--ok:#4cc582;--okbg:#17352457;--track:#2a323d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12161c;--card:#1b212a;--text:#e8ecf1;--muted:#97a3b3;--line:#2a323d;--accent:#5b9dff;--ok:#4cc582;--okbg:#17352457;--track:#2a323d;color-scheme:dark}
 *{box-sizing:border-box}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.4}
@@ -222,7 +222,7 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
 .nb{flex:1;background:none;border:none;color:var(--muted);font:inherit;font-size:.68rem;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;cursor:pointer}
 .nb svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .nb.on{color:var(--accent)}
-.nb.rec .recdot{width:48px;height:48px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;margin-top:-20px;box-shadow:0 4px 12px rgba(252,76,2,.45);border:3px solid var(--card)}
+.nb.rec .recdot{width:48px;height:48px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;margin-top:-20px;box-shadow:0 4px 12px rgba(31,111,235,.45);border:3px solid var(--card)}
 .nb.rec .recdot svg{stroke:#fff;width:26px;height:26px}
 .brand{color:var(--accent);font-weight:800;letter-spacing:.01em}
 .feedh{font-size:1rem;margin:4px 2px 10px}
@@ -243,7 +243,7 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
 .aact{display:flex;gap:8px;padding:8px 14px 12px;border-top:1px solid var(--line);align-items:center;flex-wrap:wrap}
 .aact .vis{font-size:.72rem;color:var(--muted);margin-left:auto}
 .cbox{max-height:92vh;overflow:auto}
-.startbtn{width:116px;height:116px;border-radius:50%;margin:16px auto 6px;display:block;background:var(--accent);color:#fff;font-weight:800;font-size:.95rem;border:none;box-shadow:0 8px 20px rgba(252,76,2,.4);padding:0 10px;line-height:1.2}
+.startbtn{width:116px;height:116px;border-radius:50%;margin:16px auto 6px;display:block;background:var(--accent);color:#fff;font-weight:800;font-size:.95rem;border:none;box-shadow:0 8px 20px rgba(31,111,235,.4);padding:0 10px;line-height:1.2}
 #actTabs{display:flex;gap:8px}
 #actTabs .tab{flex:1;border-radius:99px;padding:10px 0;font-weight:700;font-size:.85rem}
 #actTabs .tab.sel{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:none}
@@ -255,6 +255,14 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
 .sbar{display:flex;height:10px;background:var(--track);border-radius:99px;overflow:hidden}
 .sbar s{display:block;height:100%;text-decoration:none}
 .sw-run{background:#f97316}.sw-ride{background:#1f6feb}.sw-walk{background:#2e9e5b}
+
+.tabs3.two{grid-template-columns:1fr 1fr}
+#trackSec.exmode>.card:not(#exCard):not(#exTodayCard){display:none}
+#trackSec:not(.exmode)>#exCard,#trackSec:not(.exmode)>#exTodayCard{display:none}
+.tbtn.off,.tbtn:disabled{background:var(--track);color:var(--muted);cursor:not-allowed}
+.sline{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.spost{font-size:.72rem;padding:0 0 0 8px;flex:0 0 auto}
+.hrow2{padding:6px 0;border-top:1px solid var(--line);font-size:.8rem}
 </style>
 </head>
 <body>
@@ -366,7 +374,7 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
         <div class="dots" id="hmDots"></div>
         <div class="row2">
           <button class="btn" id="hmRecord" type="button" style="margin-top:6px">Record activity</button>
-          <button class="btn secondary" id="hmPost" type="button" style="margin-top:6px">Post today's activity</button>
+          <button class="btn secondary" id="hmShare" type="button" style="margin-top:6px">Share today</button>
         </div>
       </div>
       <h2 class="feedh">Your activity</h2>
@@ -414,6 +422,23 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
     </div>
 
     <div id="trackSec" hidden>
+      <div class="tabs3 two" id="recMode">
+        <button class="tab sel" type="button" data-mode="gps">Run, ride &amp; walk</button>
+        <button class="tab" type="button" data-mode="ex">Exercises</button>
+      </div>
+      <div class="card" id="exCard">
+        <div class="dayhead"><h2>Record an exercise</h2><span class="pct">Timer</span></div>
+        <div class="hint">Pick any exercise, tap Start, and tap Stop when you finish. You can post it afterwards.</div>
+        <label class="f" for="exPick">Exercise</label>
+        <select id="exPick"></select>
+        <div class="row2" style="align-items:center;margin-top:6px"><div class="hint" id="exHint"></div><button class="link" id="exHow" type="button" hidden>How to</button></div>
+        <button class="btn startbtn" id="exStart" type="button">Start</button>
+        <div class="hint" style="text-align:center">The timer shows at the bottom of the screen. Tap it to open it full screen.</div>
+      </div>
+      <div class="card" id="exTodayCard">
+        <h2>Today's exercise timings</h2>
+        <div id="exToday"></div>
+      </div>
       <div class="card">
         <div class="dayhead"><h2>Record an activity</h2><span class="pct" id="trkStatus">Ready</span></div>
         <div class="tabs3" id="actTabs">
@@ -501,7 +526,14 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
         <div class="hint" id="twMsg"></div>
         <div class="kv"><span>Weight, last 7 days</span><b id="twWeight">-</b></div>
         <div class="kv"><span>Active time this week</span><b id="twTime">-</b></div>
-        <button class="btn secondary" id="shareBtn" type="button">Share my progress</button>
+        <div class="tabs3 two" id="shareMode" style="margin-top:10px">
+          <button class="tab sel" type="button" data-mode="week">Weekly</button>
+          <button class="tab" type="button" data-mode="day">Daily</button>
+        </div>
+        <div class="row2">
+          <button class="btn secondary" id="shareBtn" type="button" style="margin-top:8px">Share image</button>
+          <button class="btn secondary" id="downloadBtn" type="button" style="margin-top:8px">Download image</button>
+        </div>
         <label class="chk"><input type="checkbox" id="shareWeight"> Include my weight change on the picture</label>
       </div>
 
@@ -1675,20 +1707,36 @@ function renderBests(){
 }
 
 /* ---------- share card (image for WhatsApp / Instagram) ---------- */
-function makeShareCard(includeWeight){
+var shareMode="week";
+function setShareMode(m){
+  shareMode=m;
+  Array.prototype.forEach.call(document.querySelectorAll("#shareMode .tab"),function(b){b.className="tab"+(b.getAttribute("data-mode")===m?" sel":"");});
+}
+function makeShareCard(includeWeight,mode){
+  mode=mode||shareMode;
   var cv=document.createElement("canvas");cv.width=1080;cv.height=1350;
   var c=cv.getContext("2d");
   var g=c.createLinearGradient(0,0,1080,1350);g.addColorStop(0,"#1f6feb");g.addColorStop(1,"#0b3d91");
   c.fillStyle=g;c.fillRect(0,0,1080,1350);
   c.fillStyle="#ffffff";c.textAlign="center";
   c.font="700 64px Arial, sans-serif";c.fillText("SweatFitLog",540,140);
-  var first=String(me.name||"").trim().split(/\s+/)[0]||"My";
-  c.font="400 46px Arial, sans-serif";c.fillText(first+"'s progress",540,220);
-  var wk=stats?stats.week:{active_days:0,goal:me.weekly_goal||4},sw=stats?stats.streak_weeks:0;
-  c.font="800 260px Arial, sans-serif";c.fillText(wk.active_days+"/"+wk.goal,540,640);
-  c.font="400 54px Arial, sans-serif";c.fillText("workout days this week",540,720);
-  var totalEx=0,doneEx=0;for(var w=1;w<=WEEKS;w++){var cc=weekCount(w);doneEx+=cc[0];totalEx+=cc[1];}
-  var lines=[sw+"-week streak","Plan "+Math.round(doneEx/totalEx*100)+"% complete"];
+  var first=String(me.name||"").trim().split(/\s+/)[0]||"My",sw=stats?stats.streak_weeks:0,lines=[];
+  if(mode==="day"){
+    var dn=dayNumbers(todayLocal());
+    c.font="400 46px Arial, sans-serif";c.fillText(first+"'s day \u00B7 "+fmtDate(todayLocal()),540,220);
+    c.font="800 250px Arial, sans-serif";c.fillText(String(Math.round(dn.secs/60)),540,640);
+    c.font="400 54px Arial, sans-serif";c.fillText("active minutes today",540,720);
+    lines.push(dn.known?dn.ex+" exercise"+(dn.ex===1?"":"s")+" done":"Workout day");
+    if(dn.km>0)lines.push(r1(dn.km).toFixed(1)+" km outdoors");
+    lines.push(sw+"-week streak");
+  }else{
+    c.font="400 46px Arial, sans-serif";c.fillText(first+"'s progress",540,220);
+    var wk=stats?stats.week:{active_days:0,goal:me.weekly_goal||4};
+    c.font="800 260px Arial, sans-serif";c.fillText(wk.active_days+"/"+wk.goal,540,640);
+    c.font="400 54px Arial, sans-serif";c.fillText("workout days this week",540,720);
+    var totalEx=0,doneEx=0;for(var w=1;w<=WEEKS;w++){var cc=weekCount(w);doneEx+=cc[0];totalEx+=cc[1];}
+    lines.push(sw+"-week streak","Plan "+Math.round(doneEx/totalEx*100)+"% complete");
+  }
   if(includeWeight){var log=me.weight_log||[];if(log.length>1){var ch=r1(log[log.length-1].kg-log[0].kg);lines.push((ch>0?"+":"")+ch+" kg since I started");}}
   c.font="700 62px Arial, sans-serif";
   lines.forEach(function(t,i){c.fillText(t,540,850+i*100);});
@@ -1697,20 +1745,25 @@ function makeShareCard(includeWeight){
   c.fillText(location.host,540,1290);
   return cv;
 }
-$("shareBtn").onclick=function(){
+function shareImage(download){
   var cv;
-  try{cv=makeShareCard($("shareWeight").checked);}catch(e){toast("Could not create the image on this device.");return;}
+  try{cv=makeShareCard($("shareWeight").checked,shareMode);}catch(e){toast("Could not create the image on this device.");return;}
   cv.toBlob(function(blob){
     if(!blob){toast("Could not create the image on this device.");return;}
-    var file=null;try{file=new File([blob],"sweatfitlog-progress.png",{type:"image/png"});}catch(e){}
-    if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+    var name="sweatfitlog-"+(shareMode==="day"?"today":"week")+".png",file=null;
+    try{file=new File([blob],name,{type:"image/png"});}catch(e){}
+    if(!download&&file&&navigator.canShare&&navigator.canShare({files:[file]})){
       navigator.share({files:[file],title:"My SweatFitLog progress",text:"My progress on SweatFitLog"}).catch(function(){});
     }else{
-      var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="sweatfitlog-progress.png";
-      document.body.appendChild(a);a.click();a.remove();toast("Image saved. Share it from your gallery.");
+      var a=document.createElement("a"),url=URL.createObjectURL(blob);a.href=url;a.download=name;
+      document.body.appendChild(a);a.click();a.remove();setTimeout(function(){try{URL.revokeObjectURL(url);}catch(e){}},5000);
+      toast("Image downloaded. Find it in your downloads or gallery.");
     }
   },"image/png");
-};
+}
+$("shareBtn").onclick=function(){shareImage(false);};
+$("downloadBtn").onclick=function(){shareImage(true);};
+Array.prototype.forEach.call(document.querySelectorAll("#shareMode .tab"),function(b){b.onclick=function(){setShareMode(b.getAttribute("data-mode"));};});
 
 /* ---------- onboarding ---------- */
 var obStep=0;
@@ -1797,38 +1850,54 @@ function newId(){
 function fmtTime(x){try{return new Date(x).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});}catch(e){return "";}}
 function fmtDur(s){s=Math.round(s);var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;if(h)return h+"h "+z2(m)+"m";if(m)return m+"m "+z2(x)+"s";return x+"s";}
 function fmtStopwatch(s){var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+":"+z2(m):z2(m))+":"+z2(x);}
-function refreshView(){if(section==="work")render();else if(section==="dash")renderDash();else if(section==="home")renderHome();}
+function refreshView(){if(section==="work")render();else if(section==="dash")renderDash();else if(section==="home")renderHome();else if(section==="track"&&recMode==="ex")renderExToday();}
 
 function partOfDay(x){var h=new Date(x).getHours();return h<12?"Morning":(h<17?"Afternoon":"Evening");}
+function todayDayIdx(){return (new Date().getDay()+6)%7;}
+function sessLine(x,showName){
+  var ln=document.createElement("div");ln.className="sline";
+  var t=document.createElement("span");
+  t.textContent=(showName?x.name+" \u00B7 ":"")+partOfDay(x.start)+" "+fmtTime(x.start)+" - "+fmtTime(x.end)+" \u00B7 "+fmtDur(x.seconds)+(x.date!==todayLocal()?" \u00B7 "+fmtDate(x.date):"");
+  ln.appendChild(t);
+  var p=postFor("session",x.id),b=document.createElement("button");b.type="button";b.className="link spost";
+  if(p){
+    b.textContent=p.visibility==="link"?"Share":"Posted";
+    b.onclick=function(ev){ev.stopPropagation();if(p.visibility==="link")sharePost(p);else openPostComposer({post:p,kind:"session"});};
+  }else if(queuedFor("session",x.id)){b.textContent="Posting...";b.disabled=true;}
+  else{
+    b.textContent="Post";
+    b.onclick=function(ev){ev.stopPropagation();openPostComposer({kind:"session",ref:x.id,title:x.name,summary:x.name+" \u00B7 "+fmtDur(x.seconds)});};
+  }
+  ln.appendChild(b);return ln;
+}
 function buildTRow(w,d,i,e){
   var blk=document.createElement("div");blk.className="tblock";
   var row=document.createElement("div");row.className="trow";
   var btn=document.createElement("button");btn.type="button";
   var info=document.createElement("span");info.className="tinfo";
-  var s=sessIdx[k(w,d,i)];
+  var s=sessIdx[k(w,d,i)],isToday=(d===todayDayIdx());
   if(run&&run.w===w&&run.d===d&&run.i===i){
     btn.className="tbtn stop";btn.textContent="Stop";btn.onclick=function(){stopExercise();};
     info.className="tinfo runclock";
     info.textContent="Started "+fmtTime(run.startMs)+" \u00B7 running "+fmtDur((Date.now()-run.startMs)/1000);
   }else{
-    btn.className="tbtn";btn.textContent="Start";btn.onclick=function(){startExercise(w,d,i,e[0]);};
-    info.textContent=s?s.n+" session"+(s.n>1?"s":"")+" \u00B7 total "+fmtDur(s.total):"Not timed yet";
+    btn.textContent="Start";
+    if(isToday){btn.className="tbtn";btn.onclick=function(){startExercise(w,d,i,e[0]);};}
+    else{btn.className="tbtn off";btn.disabled=true;btn.title="You can only start today's exercises";}
+    info.textContent=s?s.n+" session"+(s.n>1?"s":"")+" \u00B7 total "+fmtDur(s.total):(isToday?"Not timed yet":"Only today's exercises can be started");
   }
   row.appendChild(btn);row.appendChild(info);blk.appendChild(row);
   if(s){
     var list=document.createElement("div");list.className="slist";
-    s.list.slice(-5).forEach(function(x){
-      var ln=document.createElement("div");
-      ln.textContent=partOfDay(x.start)+" "+fmtTime(x.start)+" - "+fmtTime(x.end)+" \u00B7 "+fmtDur(x.seconds)+(x.date!==todayLocal()?" \u00B7 "+fmtDate(x.date):"");
-      list.appendChild(ln);
-    });
+    s.list.slice(-5).forEach(function(x){list.appendChild(sessLine(x,false));});
     blk.appendChild(list);
   }
   return blk;
 }
-function startExercise(w,d,i,name){
+function startExercise(w,d,i,name,src){
+  if(src!=="record"&&d!==todayDayIdx()){toast("You can only start today's exercises.");return;}
   if(run)stopExercise();                                     // starting another exercise saves the one that was running
-  run={w:w,d:d,i:i,name:name,startMs:Date.now(),date:todayLocal()};
+  run={w:w,d:d,i:i,name:name,startMs:Date.now(),date:todayLocal(),src:src||"plan"};
   saveRun();updateRunUI();refreshView();
 }
 function commitSession(s){
@@ -1843,8 +1912,10 @@ function stopExercise(){
   if(secs<5){toast("That was too short to save, so the timing was discarded.");}
   else if(secs>21600){toast("That timer ran for more than 6 hours, so it was not saved.");}
   else{
-    commitSession({id:newId(),week:r.w,day:r.d,idx:r.i,name:r.name,start:new Date(r.startMs).toISOString(),end:new Date(endMs).toISOString(),seconds:secs,date:r.date});
+    var sid=newId();
+    commitSession({id:sid,week:r.w,day:r.d,idx:r.i,name:r.name,start:new Date(r.startMs).toISOString(),end:new Date(endMs).toISOString(),seconds:secs,date:r.date});
     toast(r.name+": "+fmtDur(secs)+" saved");
+    if(r.src==="record")setTimeout(function(){openPostComposer({kind:"session",ref:sid,title:r.name,summary:r.name+" \u00B7 "+fmtDur(secs)});},450);   // recorded from the Record tab: offer to post it
   }
   updateRunUI();refreshView();setStatus();
 }
@@ -1909,7 +1980,7 @@ function pullSess(){
 }
 function deleteSession(id){
   api("DELETE","/api/sessions/"+id).then(function(){
-    sess.list=sess.list.filter(function(s){return s.id!==id;});sess.queue=sess.queue.filter(function(s){return s.id!==id;});
+    sess.list=sess.list.filter(function(s){return s.id!==id;});sess.queue=sess.queue.filter(function(s){return s.id!==id;});posts.list=posts.list.filter(function(p){return !(p.kind==="session"&&p.ref===id);});savePosts();
     saveSess();indexSess();refreshView();
   }).catch(function(e){if(e&&e.status===401){sessionExpired();return;}toast(e.status?e.message:"You are offline. Connect to the internet to delete.");});
 }
@@ -2526,7 +2597,7 @@ function downloadGPX(act){
   a.href=url;a.download="sweatfitlog-"+act.date+"-"+act.type+".gpx";document.body.appendChild(a);a.click();a.remove();
   setTimeout(function(){URL.revokeObjectURL(url);},1000);
 }
-function initTrackView(){updateTrackControls();renderTrackHistory();initLiveMap();}
+function initTrackView(){updateTrackControls();renderTrackHistory();setRecMode(recMode);}
 
 /* wire GPS buttons */
 Array.prototype.forEach.call(document.querySelectorAll("#actTabs .tab"),function(b){
@@ -2643,7 +2714,7 @@ function updateVisHint(){
 function openPostComposer(ctx){
   pmCtx=ctx;setMsg("pmMsg","");
   var edit=!!ctx.post;
-  $("pmHead").textContent=edit?"Edit post":(ctx.kind==="daily"?"Post today's activity":"Post activity");
+  $("pmHead").textContent=edit?"Edit post":(ctx.kind==="daily"?"Post today's activity":(ctx.kind==="session"?"Post workout":"Post activity"));
   $("pmSave").textContent=edit?"Save":"Post";
   $("pmDelete").hidden=!edit;
   $("pm_title").value=edit?ctx.post.title:(ctx.title||"");
@@ -2674,7 +2745,7 @@ $("pmSave").onclick=function(){
   }
   var item={id:newId(),kind:c.kind,visibility:vis,title:title,caption:cap};
   if(c.kind==="daily")item.date=c.date;else item.ref=c.ref;
-  var waiting=c.kind==="activity"&&acts.queue.some(function(q){return q.id===c.ref;});
+  var waiting=(c.kind==="activity"&&acts.queue.some(function(q){return q.id===c.ref;}))||(c.kind==="session"&&sess.queue.some(function(q){return q.id===c.ref;}));
   function queueIt(msg){posts.queue.push(item);savePosts();closePostComposer();toast(msg);refreshView();flush().then(function(){refreshView();});}
   if(!navigator.onLine||waiting){queueIt(waiting&&navigator.onLine?"It will post right after the activity uploads.":"Saved. It will post when you are back online.");return;}
   btn.disabled=true;
@@ -2737,6 +2808,18 @@ function actCard(it){
   c.onclick=function(ev){if(ev.target.closest&&ev.target.closest("button"))return;if(acts.list.some(function(x){return x.id===a.id;}))openRouteModal(a.id);};
   return c;
 }
+function sessionCard(p){
+  var s=p.snapshot||{},c=el("div","acard");
+  c.appendChild(cardHead(fmtDate(p.date)+" \u00B7 "+(s.start?fmtTime(s.start)+" \u00B7 ":"")+"Workout"));
+  c.appendChild(el("div","atitle",p.title));
+  if(p.caption)c.appendChild(el("div","acap",p.caption));
+  var st=el("div","astats");
+  st.appendChild(statCell(fmtDur(s.seconds||0),"Time"));
+  st.appendChild(statCell(s.name||p.title,"Exercise"));
+  c.appendChild(st);
+  var act=el("div","aact");postActions(p,act);c.appendChild(act);
+  return c;
+}
 function dailyCard(p){
   var s=p.snapshot||{},c=el("div","acard");
   c.appendChild(cardHead(fmtDate(p.date)+" \u00B7 Daily activity"));
@@ -2762,8 +2845,6 @@ function renderHome(){
   $("hmTime").textContent=d.secs?fmtDur(d.secs):"-";
   var dots=$("hmDots");dots.innerHTML="";
   if(stats){["M","T","W","T","F","S","S"].forEach(function(l,i){dots.appendChild(el("div","dot"+(stats.week.days[i]?" on":""),l));});}
-  var posted=postFor("daily",today);
-  $("hmPost").textContent=posted?"Edit today's post":"Post today's activity";
   var items=[],postedActs={};
   posts.list.forEach(function(p){
     if(p.kind==="activity"){postedActs[p.ref]=true;var a=acts.list.filter(function(x){return x.id===p.ref;})[0]||actFromPost(p);items.push({ts:p.created,post:p,act:a});}
@@ -2772,15 +2853,11 @@ function renderHome(){
   acts.list.forEach(function(a){if(!postedActs[a.id])items.push({ts:a.start,act:a});});
   items.sort(function(a,b){return a.ts<b.ts?1:(a.ts>b.ts?-1:0);});
   var box=$("feed");box.innerHTML="";
-  items.slice(0,40).forEach(function(it){box.appendChild(it.act?actCard(it):dailyCard(it.post));});
+  items.slice(0,40).forEach(function(it){box.appendChild(it.act?actCard(it):(it.post.kind==="session"?sessionCard(it.post):dailyCard(it.post)));});
   $("feedEmpty").textContent=items.length?"":"Nothing here yet. Record a run, ride or walk, or finish today's workout, then post it.";
 }
 $("hmRecord").onclick=function(){goTab("track");};
-$("hmPost").onclick=function(){
-  var today=todayLocal(),p=postFor("daily",today);
-  if(p){openPostComposer({post:p,kind:"daily"});return;}
-  openPostComposer({kind:"daily",date:today,title:"Daily activity",summary:dailySummary(today)});
-};
+$("hmShare").onclick=function(){setShareMode("day");shareImage(false);};
 
 function updateRmPost(a){
   var p=postFor("activity",a.id),btn=$("rmPost");
@@ -2793,6 +2870,47 @@ $("rmPost").onclick=function(){
   if(p){if(p.visibility==="link")sharePost(p);else openPostComposer({post:p,kind:"activity"});}
   else openPostComposer({kind:"activity",ref:a.id,title:a.title,caption:a.notes,summary:actSummary(a)});
 };
+
+/* ---------- record: any exercise ---------- */
+var recMode="gps";
+function allExercises(){
+  var seen={},out=[];
+  DAYS.forEach(function(day){day.ex.forEach(function(e){if(!seen[e[0]]){seen[e[0]]=1;out.push(e);}});});
+  out.sort(function(a,b){return a[0]<b[0]?-1:1;});
+  return out;
+}
+function exEntry(name){var f=null;DAYS.forEach(function(day){day.ex.forEach(function(e){if(!f&&e[0]===name)f=e;});});return f;}
+function updateExHint(){var e=exEntry($("exPick").value);$("exHint").textContent=e?"Plan target: "+e[1]:"";$("exHow").hidden=!(e&&e[2]);}
+function recordSlot(name){
+  var d0=todayDayIdx(),idx=-1;
+  DAYS[d0].ex.forEach(function(e,i){if(idx<0&&e[0]===name)idx=i;});
+  return {w:state.week,d:d0,i:idx>=0?idx:19};            // not in today's plan: saved in a free slot (19)
+}
+function renderExToday(){
+  var box=$("exToday"),today=todayLocal();box.innerHTML="";
+  var list=sess.list.filter(function(x){return x.date===today;}).slice(0,8);
+  list.forEach(function(x){var l=sessLine(x,true);l.className+=" hrow2";box.appendChild(l);});
+  if(!list.length)box.appendChild(el("div","hint","Nothing timed yet today."));
+}
+function setRecMode(m){
+  recMode=m;
+  $("trackSec").classList.toggle("exmode",m==="ex");
+  Array.prototype.forEach.call(document.querySelectorAll("#recMode .tab"),function(b){b.className="tab"+(b.getAttribute("data-mode")===m?" sel":"");});
+  if(m==="ex"){updateExHint();renderExToday();}else initLiveMap();
+}
+(function buildExercisePicker(){
+  var sel=$("exPick");
+  allExercises().forEach(function(e){var o=document.createElement("option");o.value=e[0];o.textContent=e[0];sel.appendChild(o);});
+  sel.onchange=updateExHint;
+  $("exHow").onclick=function(){var e=exEntry(sel.value);if(e&&e[2])openHow(e);};
+  $("exStart").onclick=function(){
+    var name=sel.value;if(!name)return;
+    var s=recordSlot(name);
+    startExercise(s.w,s.d,s.i,name,"record");
+    toast("Timer started. It shows at the bottom of the screen.");
+  };
+  Array.prototype.forEach.call(document.querySelectorAll("#recMode .tab"),function(b){b.onclick=function(){setRecMode(b.getAttribute("data-mode"));};});
+})();
 
 /* ---------- start ---------- */
 (function initHistory(){      // baseline [root, home] so the first Back press can be intercepted
