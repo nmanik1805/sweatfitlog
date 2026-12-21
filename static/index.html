@@ -304,6 +304,10 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
 .resbox{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px;background:var(--bg)}
 .resbox b{display:block;font-size:1rem}
 .resbox div{color:var(--muted);font-size:.85rem;margin-top:4px}
+.tab.past{opacity:.6}
+.item.locked{opacity:.55}
+.item.locked .main{cursor:not-allowed}
+.lockmsg{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.82rem;margin:2px 0 10px}
 .tbtn.off,.tbtn:disabled{background:var(--track);color:var(--muted);cursor:not-allowed}
 .sline{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .spost{font-size:.72rem;padding:0 0 0 8px;flex:0 0 auto}
@@ -1336,33 +1340,35 @@ function render(){
   var tabs=$("tabs");tabs.innerHTML="";
   DAYS.forEach(function(day,d){
     var c=dayCount(w,d),b=document.createElement("button");
-    b.className="tab"+(d===state.day?" sel":"")+(c[0]===c[1]?" full":"");
+    b.className="tab"+(d===state.day?" sel":"")+(c[0]===c[1]?" full":"")+(isPastDay(d)?" past":"");
     b.innerHTML=day.d+"<small>"+(c[0]===c[1]?"\u2713":c[0]+"/"+c[1])+"</small>";
     b.onclick=function(){state.day=d;render();};
     tabs.appendChild(b);
   });
 
-  var d=state.day, day=DAYS[d], c=dayCount(w,d), box=$("day");
+  var d=state.day, day=DAYS[d], c=dayCount(w,d), box=$("day"), locked=isPastDay(d);
   box.innerHTML="";
   var head=document.createElement("div");head.className="dayhead";
   head.innerHTML="<h2>"+day.d+": "+day.f+"</h2><span class='pct'>"+c[0]+"/"+c[1]+"</span>";
   box.appendChild(head);
   if(c[0]===c[1]){var m=document.createElement("div");m.className="msg";m.textContent="Day complete. Great work!";box.appendChild(m);}
+  if(locked){var lm=document.createElement("div");lm.className="lockmsg";lm.textContent="\uD83D\uDD12 Previous day: locked. Only today's exercises can be ticked.";box.appendChild(lm);}
   var q=document.createElement("div");q.className="quick";
-  if(c[0]<c[1]){var b1=document.createElement("button");b1.className="chip";b1.textContent="Mark all done";b1.onclick=function(){markDay(w,d,true);};q.appendChild(b1);}
-  if(w>1){var gain=0;day.ex.forEach(function(e,i){if(state.done[k(w-1,d,i)]&&!state.done[k(w,d,i)])gain++;});
+  if(!locked&&c[0]<c[1]){var b1=document.createElement("button");b1.className="chip";b1.textContent="Mark all done";b1.onclick=function(){markDay(w,d,true);};q.appendChild(b1);}
+  if(!locked&&w>1){var gain=0;day.ex.forEach(function(e,i){if(state.done[k(w-1,d,i)]&&!state.done[k(w,d,i)])gain++;});
     if(gain){var b2=document.createElement("button");b2.className="chip";b2.textContent="Same as last week";b2.onclick=function(){copyLast(w,d);};q.appendChild(b2);}}
   if(q.children.length)box.appendChild(q);
   ORDER[d].forEach(function(i){
     var e=day.ex[i];
     var on=!!state.done[k(w,d,i)],b=document.createElement("div");
-    b.className="item"+(on?" on":"");
+    b.className="item"+(on?" on":"")+(locked?" locked":"");
     var main=document.createElement("button");main.className="main";
     main.setAttribute("aria-pressed",on);
+    if(locked){main.disabled=true;main.title="Previous days are locked";}
     main.innerHTML="<span class='box'>"+(on?"\u2713":"")+"</span><span><div class='name'></div><div class='sets'></div></span>";
     main.querySelector(".name").textContent=e[0];
     main.querySelector(".sets").textContent=e[1];
-    main.onclick=function(){setDone(w,d,i,!state.done[k(w,d,i)]);save();render();setStatus();flush().then(scheduleStats);};
+    main.onclick=function(){if(isPastDay(d)){toast("Previous days are locked.");return;}setDone(w,d,i,!state.done[k(w,d,i)]);save();render();setStatus();flush().then(scheduleStats);};
     b.appendChild(main);
     if(e[2]){var h=document.createElement("button");h.className="how";h.textContent="How to";h.onclick=function(){openHow(e);};b.appendChild(h);}
     box.appendChild(b);
@@ -1460,10 +1466,12 @@ function renderStrip(){
 
 /* ---------- quick log ---------- */
 function markDay(w,d,val){
+  if(isPastDay(d)){toast("Previous days are locked.");return;}
   DAYS[d].ex.forEach(function(e,i){if(!!state.done[k(w,d,i)]!==val)setDone(w,d,i,val);});
   save();render();setStatus();flush().then(scheduleStats);
 }
 function copyLast(w,d){
+  if(isPastDay(d)){toast("Previous days are locked.");return;}
   DAYS[d].ex.forEach(function(e,i){if(state.done[k(w-1,d,i)]&&!state.done[k(w,d,i)])setDone(w,d,i,true);});
   save();render();setStatus();flush().then(scheduleStats);
 }
@@ -2001,6 +2009,7 @@ function refreshView(){if(section==="work")render();else if(section==="dash")ren
 
 function partOfDay(x){var h=new Date(x).getHours();return h<12?"Morning":(h<17?"Afternoon":"Evening");}
 function todayDayIdx(){return (new Date().getDay()+6)%7;}
+function isPastDay(d){return d<todayDayIdx();}          // earlier days of the week are locked: only today's (and later) exercises can be ticked
 function sessLine(x,showName){
   var ln=document.createElement("div");ln.className="sline";
   var t=document.createElement("span");
