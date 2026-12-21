@@ -6,3 +6,8 @@ __pycache__/
 android-app/node_modules/
 android-app/android/
 android-app/capacitor.config.json
+
+# iOS build output
+ios-app/node_modules/
+ios-app/ios/
+ios-app/capacitor.config.json

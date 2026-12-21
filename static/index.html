@@ -1806,6 +1806,19 @@ function makeShareCard(includeWeight,mode,dateIso){
   c.fillText(location.host,540,1290);
   return cv;
 }
+function nativePlugin(name){try{return (CAP&&CAP.Plugins&&CAP.Plugins[name])||(CAP&&CAP.registerPlugin&&CAP.registerPlugin(name))||null;}catch(e){return null;}}
+function shareNativeImage(blob,name,title,fallback){      // app web views cannot download files, so hand the picture to the share sheet (Save Image, WhatsApp, ...)
+  var FS=nativePlugin("Filesystem"),SH=nativePlugin("Share");
+  if(!FS||!SH){fallback();return;}
+  var rd=new FileReader();
+  rd.onerror=fallback;
+  rd.onload=function(){
+    FS.writeFile({path:name,data:String(rd.result).split(",")[1],directory:"CACHE"})
+      .then(function(r){return SH.share({title:title,files:[r.uri]});})
+      .catch(function(e){if(!(e&&/cancel/i.test(String(e.message||e))))fallback();});
+  };
+  rd.readAsDataURL(blob);
+}
 function shareCanvas(cv,name,title,download){
   cv.toBlob(function(blob){
     if(!blob){toast("Could not create the image on this device.");return;}
@@ -1816,6 +1829,7 @@ function shareCanvas(cv,name,title,download){
       document.body.appendChild(a);a.click();a.remove();setTimeout(function(){try{URL.revokeObjectURL(url);}catch(e){}},5000);
       toast("Image downloaded. Find it in your downloads or gallery.");
     }
+    if(NATIVE_APP){shareNativeImage(blob,name,title,save);return;}      // the iPhone / Android app: use the phone's own share sheet
     if(!download&&file&&navigator.canShare&&navigator.canShare({files:[file]})){
       navigator.share({files:[file],title:title}).catch(function(err){if(!err||err.name!=="AbortError")save();});
     }else save();

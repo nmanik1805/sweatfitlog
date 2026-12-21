@@ -1,0 +1,46 @@
+name: Build iPhone app (IPA)
+
+on:
+  workflow_dispatch:        # run it from the Actions tab
+  push:
+    paths: ["ios-app/**", "static/index.html", ".github/workflows/ios-ipa.yml"]
+
+jobs:
+  ipa:
+    runs-on: macos-14       # Apple's tools only run on a Mac; GitHub provides one for the build
+    env:
+      APP_URL: ${{ vars.APP_URL }}       # Settings > Secrets and variables > Actions > Variables
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pillow
+      - name: Configure and create the iOS project
+        working-directory: ios-app
+        run: |
+          node scripts/configure.js
+          npm install --legacy-peer-deps
+          npx cap add ios
+          python3 scripts/patch_ios.py
+          npx cap sync ios
+      - name: Build the app (unsigned)
+        working-directory: ios-app/ios/App
+        shell: bash
+        run: |
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" archive -quiet \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+      - name: Pack the IPA
+        shell: bash
+        run: |
+          mkdir -p dist/Payload
+          cp -R "$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app" dist/Payload/
+          (cd dist && zip -qry SweatFitLog.ipa Payload && rm -rf Payload)
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SweatFitLog-ios            # name of the downloaded zip
+          path: dist/SweatFitLog.ipa       # unsigned IPA: sign it with Sideloadly / AltStore (see ios-app/README.md)
