@@ -25,17 +25,26 @@ info["CFBundleDisplayName"] = "SweatFitLog"
 with open(plist_path, "wb") as f:
     plistlib.dump(info, f)
 
-# App icon: iOS wants one 1024x1024 PNG with no transparency (made from the web app's icon-512.png)
+# App icon + launch screen, built from ../branding (made by make_icons.py). iOS wants a 1024x1024 PNG with no transparency.
 try:
+    import glob
     from PIL import Image
-    src = Image.open(os.path.join(ROOT, "..", "static", "icon-512.png")).convert("RGBA")
-    flat = Image.new("RGB", src.size, (31, 111, 235))      # app blue behind any transparent corners
-    flat.paste(src, mask=src.split()[3])
-    icon = flat.resize((1024, 1024), Image.LANCZOS)
+    BRAND = os.path.join(ROOT, "..", "branding")
+    icon = Image.open(os.path.join(BRAND, "app-icon-fullbleed-1024.png")).convert("RGB").resize((1024, 1024), Image.LANCZOS)
     iconset = os.path.join(APP, "Assets.xcassets", "AppIcon.appiconset")
     os.makedirs(iconset, exist_ok=True)
     icon.save(os.path.join(iconset, "AppIcon-512@2x.png"))
     print("App icon written.")
+
+    circle = Image.open(os.path.join(BRAND, "logo-circle-512.png")).convert("RGBA")
+    for path in glob.glob(os.path.join(APP, "Assets.xcassets", "Splash.imageset", "*.png")):
+        w, h = Image.open(path).size
+        canvas = Image.new("RGB", (w, h), (1, 9, 26))
+        d = round(min(w, h) * 0.3)
+        logo = circle.resize((d, d), Image.LANCZOS)
+        canvas.paste(logo, ((w - d) // 2, (h - d) // 2), logo)
+        canvas.save(path)
+    print("Launch screen written.")
 except Exception as e:                                       # the app still builds with the default icon
     print("Icon step skipped:", e)
 

@@ -1,9 +1,10 @@
 // Service worker: the app opens instantly from the saved copy, even if the Render server is asleep.
 // Files are served from the saved copy immediately and refreshed in the background
 // (a new version appears the next time the app is opened). API calls are never cached.
-const CACHE = "workout-tracker-v24";
+const CACHE = "workout-tracker-v25";
 const SHELL = [
   "/", "/static/manifest.json", "/static/icon-192.png", "/static/icon-512.png",
+  "/static/icon-maskable-192.png", "/static/icon-maskable-512.png", "/static/apple-touch-icon.png", "/static/favicon-64.png",
   "/static/exercises/mon-bodyweight-squats.webp",
   "/static/exercises/mon-reverse-lunges.webp",
   "/static/exercises/mon-glute-bridges.webp",

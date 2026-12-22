@@ -292,6 +292,11 @@ def index():
     return send_from_directory("static", "index.html")
 
 
+@app.get("/favicon.ico")
+def favicon():
+    return send_from_directory("static", "favicon.ico", mimetype="image/x-icon", max_age=86400)
+
+
 @app.get("/sw.js")
 def service_worker():
     resp = send_from_directory("static", "sw.js", mimetype="application/javascript")

@@ -27,18 +27,66 @@ if "android.hardware.location.gps" not in x:
 x = x.replace("</manifest>", add + "</manifest>")
 open(manifest, "w", encoding="utf-8").write(x)
 
-# launcher icon from the web app's icon-512.png (square legacy icons; adaptive XML removed so they are used)
+# ---- launcher icon + splash screen, built from the images in ../branding (made by make_icons.py)
 try:
     from PIL import Image
-    src = Image.open(os.path.join(ROOT, "..", "static", "icon-512.png")).convert("RGBA")
-    sizes = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
-    for d, px in sizes.items():
-        folder = os.path.join(AND, "res", f"mipmap-{d}")
+    BRAND = os.path.join(ROOT, "..", "branding")
+    NAVY = (1, 9, 26)
+    res = os.path.join(AND, "res")
+    art = Image.open(os.path.join(BRAND, "app-icon-rounded-1024.png")).convert("RGBA")      # rounded badge, transparent corners
+    circle = Image.open(os.path.join(BRAND, "logo-circle-512.png")).convert("RGBA")         # round logo (round icon + splash)
+
+    def centred(canvas_size, img, fraction, bg=None):
+        canvas = Image.new("RGBA", canvas_size, bg or (0, 0, 0, 0))
+        d = round(min(canvas_size) * fraction)
+        small = img.resize((d, d), Image.LANCZOS)
+        canvas.paste(small, ((canvas_size[0] - d) // 2, (canvas_size[1] - d) // 2), small)
+        return canvas
+
+    # adaptive icon (Android 8+): navy background + logo kept inside the safe zone so any launcher shape shows it whole
+    scale = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
+    for d, k in scale.items():
+        folder = os.path.join(res, f"mipmap-{d}")
         os.makedirs(folder, exist_ok=True)
-        img = src.resize((px, px), Image.LANCZOS)
-        for name in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
-            img.save(os.path.join(folder, name))
-    shutil.rmtree(os.path.join(AND, "res", "mipmap-anydpi-v26"), ignore_errors=True)
+        fg = round(108 * k)
+        centred((fg, fg), art, 0.64).save(os.path.join(folder, "sfl_icon_fg.png"))
+        legacy = round(48 * k)
+        art.resize((legacy, legacy), Image.LANCZOS).save(os.path.join(folder, "ic_launcher.png"))             # old Android versions
+        circle.resize((legacy, legacy), Image.LANCZOS).save(os.path.join(folder, "ic_launcher_round.png"))
+    os.makedirs(os.path.join(res, "mipmap-anydpi-v26"), exist_ok=True)
+    adaptive = ('<?xml version="1.0" encoding="utf-8"?>\n'
+                '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                '    <background android:drawable="@color/sfl_icon_bg"/>\n'
+                '    <foreground android:drawable="@mipmap/sfl_icon_fg"/>\n'
+                '</adaptive-icon>\n')
+    for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
+        open(os.path.join(res, "mipmap-anydpi-v26", name), "w", encoding="utf-8").write(adaptive)
+    os.makedirs(os.path.join(res, "values"), exist_ok=True)
+    open(os.path.join(res, "values", "sfl_icon_colors.xml"), "w", encoding="utf-8").write(
+        '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="sfl_icon_bg">#01091A</color>\n</resources>\n')
+
+    # launch screen: dark background with the logo instead of the default Capacitor image
+    found = glob.glob(os.path.join(res, "drawable*", "splash.png"))
+    if not found:
+        os.makedirs(os.path.join(res, "drawable"), exist_ok=True)
+        found = [os.path.join(res, "drawable", "splash.png")]
+        Image.new("RGB", (1080, 1920), NAVY).save(found[0])
+    for path in found:
+        try:
+            w, h = Image.open(path).size
+        except Exception:
+            w, h = 1080, 1920
+        splash = centred((w, h), circle, 0.42 if min(w, h) == w else 0.3, bg=NAVY + (255,))
+        splash.convert("RGB").save(path)
+    # Android 12+ draws its own splash from the app icon: give it the same dark background
+    styles = os.path.join(res, "values", "styles.xml")
+    if os.path.exists(styles):
+        st = open(styles, encoding="utf-8").read()
+        m = re.search(r'<style name="AppTheme\.NoActionBarLaunch"[^>]*parent="[^"]*SplashScreen[^"]*"[^>]*>', st)
+        if m and "windowSplashScreenBackground" not in st:
+            st = st.replace(m.group(0), m.group(0) + '\n        <item name="windowSplashScreenBackground">@color/sfl_icon_bg</item>')
+            open(styles, "w", encoding="utf-8").write(st)
+    print("Icons and splash written.")
 except Exception as e:  # the app still builds with the default icon
     print("Icon step skipped:", e)
 
