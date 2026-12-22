@@ -90,4 +90,38 @@ try:
 except Exception as e:  # the app still builds with the default icon
     print("Icon step skipped:", e)
 
+# ---- keep the login: Android only writes web-view cookies to disk on a timer, so a quickly closed app can lose them.
+# Flush them whenever the app is paused or stopped.
+try:
+    found = glob.glob(os.path.join(AND, "java", "**", "MainActivity.java"), recursive=True)
+    if found:
+        path = found[0]
+        src = open(path, encoding="utf-8").read()
+        pkg = re.search(r"^\s*package\s+[\w.]+\s*;", src, re.M).group(0).strip()
+        open(path, "w", encoding="utf-8").write(
+            pkg + """
+
+import android.webkit.CookieManager;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onPause() {
+        super.onPause();
+        CookieManager.getInstance().flush();   // write the login cookie to disk
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        CookieManager.getInstance().flush();
+    }
+}
+""")
+        print("Login cookie flush added to MainActivity.")
+    else:
+        print("MainActivity.java not found: cookie flush skipped.")
+except Exception as e:
+    print("Cookie flush step skipped:", e)
+
 print("Android project patched.")

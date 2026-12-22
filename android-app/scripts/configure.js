@@ -13,8 +13,6 @@ const config = {
   webDir: "www",
   server: { url, allowNavigation: [host], androidScheme: "https" },
   android: { appendUserAgent: "SweatFitLogApp", allowMixedContent: false },
-  // CapacitorHttp keeps network calls working while the app is in the background
-  plugins: { CapacitorHttp: { enabled: true } },
 };
 fs.writeFileSync("capacitor.config.json", JSON.stringify(config, null, 2) + "\n");
 console.log("capacitor.config.json written for " + url);

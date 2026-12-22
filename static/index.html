@@ -2548,6 +2548,13 @@ function setGpsPill(text,cls){var p=$("gpsPill");if(!p)return;p.textContent=text
 
 function requestWakeLock(){try{if(navigator.wakeLock)navigator.wakeLock.request("screen").then(function(l){wakeLockObj=l;}).catch(function(){});}catch(e){}}
 function releaseWakeLock(){try{if(wakeLockObj){wakeLockObj.release();wakeLockObj=null;}}catch(e){}}
+function getElapsedSecAt(t,tms){            // active seconds up to time tms (a fix's own timestamp), so late-delivered fixes keep their true timing
+  if(!t)return 0;
+  var now=Date.now();
+  if(!tms||tms>now+5000)tms=now;
+  var ms=t.activeMs+(t.status==="running"&&t.segStartMs?Math.max(0,tms-t.segStartMs):0);
+  return Math.max(0,Math.floor(ms/1000));
+}
 function getElapsedSec(t){
   if(!t)return 0;
   var ms=t.activeMs+(t.status==="running"&&t.segStartMs?(Date.now()-t.segStartMs):0);
@@ -2560,6 +2567,7 @@ function nativeBG(){try{return (CAP&&CAP.Plugins&&CAP.Plugins.BackgroundGeolocat
 var bgWatcherId=null,bgToken=0;
 function startNativeWatch(BG){
   if(bgWatcherId!==null)return;                         // already running (for example after the app comes back to the front)
+  try{if(!localStorage.getItem("sfl_bg_tip")){localStorage.setItem("sfl_bg_tip","1");toast("Tip: set SweatFitLog's battery use to Unrestricted so tracking continues with the screen off.");}}catch(e){}
   var token=++bgToken,noun=(ACT_CFG[gpsTrack?gpsTrack.type:selAct]||ACT_CFG.walking).noun.toLowerCase();
   setGpsPill("Acquiring GPS...","");
   BG.addWatcher({
@@ -2573,7 +2581,7 @@ function startNativeWatch(BG){
       return;
     }
     if(!loc)return;
-    onGpsPosition({coords:{latitude:loc.latitude,longitude:loc.longitude,accuracy:loc.accuracy,altitude:loc.altitude,altitudeAccuracy:loc.altitudeAccuracy}});
+    onGpsPosition({timestamp:loc.time,coords:{latitude:loc.latitude,longitude:loc.longitude,accuracy:loc.accuracy,altitude:loc.altitude,altitudeAccuracy:loc.altitudeAccuracy}});
   }).then(function(id){
     if(token!==bgToken){try{BG.removeWatcher({id:id});}catch(e){}return;}   // stopped before the watcher was ready
     bgWatcherId=id;
@@ -2609,7 +2617,8 @@ function onGpsPosition(pos){
   if(liveMarker){liveMarker.setPosition(ll);liveAccCircle.setCenter(ll);liveAccCircle.setRadius(c.accuracy||15);if(liveFollow&&liveMap)liveMap.panTo(ll);}
   if(!gpsTrack||gpsTrack.status!=="running")return;
   if(acc>55&&gpsTrack.points.length>0)return;
-  var sec=getElapsedSec(gpsTrack),pts=gpsTrack.points;
+  var sec=getElapsedSecAt(gpsTrack,pos.timestamp),pts=gpsTrack.points;
+  if(pts.length&&sec<pts[pts.length-1][2])return;                                      // an older fix that arrived out of order
   if(pts.length){
     var prev=pts[pts.length-1],d=haversineM(prev[0],prev[1],c.latitude,c.longitude),dt=Math.max(0.5,sec-prev[2]),addDist=true;
     if(gpsTrack.reanchor){addDist=false;gpsTrack.reanchor=false;gpsTrack.spikes=0;}     // first fix after Resume: you may have moved while paused, so start a new segment
@@ -2937,7 +2946,10 @@ $("rmDel").onclick=function(){
 };
 document.addEventListener("visibilitychange",function(){
   if(document.hidden&&gpsTrack)saveLiveTrack();
-  else if(!document.hidden&&gpsTrack&&gpsTrack.status==="running")startGpsSensors();   // re-attach the GPS watch and the wake lock
+  else if(!document.hidden&&gpsTrack&&gpsTrack.status==="running"){
+    startGpsSensors();                                                                 // re-attach the GPS watch and the wake lock
+    if(liveMap&&window.google&&google.maps){setTimeout(function(){google.maps.event.trigger(liveMap,"resize");syncLiveMapPath();updateLiveMetrics();},250);}   // the map can come back blank after the screen was off
+  }
 });
 
 /* ---------- navigation: Strava-style bottom tabs ---------- */
