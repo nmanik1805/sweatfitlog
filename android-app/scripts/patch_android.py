@@ -196,6 +196,11 @@ public class StepSensorPlugin extends Plugin implements SensorEventListener {
 except Exception as e:
     print("Cookie flush step skipped:", e)
 
+# ---- keep the login cookie out of device backups
+x = open(manifest, encoding="utf-8").read()
+x = x.replace('android:allowBackup="true"', 'android:allowBackup="false"')
+open(manifest, "w", encoding="utf-8").write(x)
+
 # ---- version: Android only installs an APK "over" the old app if the package name and signing key are the same
 # and the version number is not lower. Use a number that always grows (minutes since 1970) for every build.
 try:

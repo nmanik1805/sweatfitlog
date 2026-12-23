@@ -2,8 +2,6 @@ name: Build Android APK
 
 on:
   workflow_dispatch:        # run it from the Actions tab
-  push:
-    paths: ["android-app/**", "static/index.html", ".github/workflows/android-apk.yml"]
 
 jobs:
   apk:

@@ -5,13 +5,14 @@ import math
 import os
 import re
 import secrets
+import time
 from datetime import date, datetime, timedelta, timezone
 
 from html import escape
 
 from dotenv import load_dotenv
 from flask import Flask, Response, jsonify, request, send_from_directory, session, render_template_string
-from pymongo import MongoClient
+from pymongo import MongoClient, ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -40,6 +41,7 @@ users = db["users"]
 sessions = db["exercise_sessions"]  # timed exercises: start, end and duration
 activity = db["activity"]  # one doc per user per calendar day with ticks: {_id: "<profile_id>:<date>", n: ticks}
 user_progress = db["user_progress"]  # one doc per user per week: {_id: "<profile_id>:<week>", done: {"d-i": true}}
+rate_limits = db["rate_limits"]  # short-lived attempt counters
 posts = db["posts"]  # feed posts: a recorded activity or a daily summary, private or shareable by link
 gps_activities = db["gps_activities"]  # GPS tracks: walking, running, cycling with route coordinates
 
@@ -51,6 +53,7 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
 PID_RE = re.compile(r"^SFL(\d{5}|[A-Z0-9]{6})$")  # new IDs: SFL + 5 digits. Older 6-character IDs still log in.
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # recovery codes: no 0/O/1/I to avoid mix-ups
 MAX_FAILS, LOCK_MINUTES = 5, 15
+ACCOUNT_CAP = 50  # attempts on one account from all networks, per window
 MAX_WEEK, MAX_DAY, MAX_IDX = 520, 6, 19      # plan weeks are not limited to 12 (520 weeks = 10 years)
 DUMMY_HASH = generate_password_hash("not-a-real-password")
 
@@ -71,6 +74,7 @@ def ensure_indexes():
     gps_activities.create_index([("user", 1), ("start", -1)])
     posts.create_index([("user", 1), ("created", -1)])
     posts.create_index("token")
+    rate_limits.create_index("expires", expireAfterSeconds=0)
     _indexes_ready = True
 
 
@@ -128,21 +132,40 @@ def find_user(ident):
     return users.find_one(query) if query else None
 
 
+def client_ip():
+    # Render sits behind Cloudflare, which sets this header itself. Elsewhere the header could be faked, so ignore it.
+    if os.environ.get("RENDER"):
+        return request.headers.get("CF-Connecting-IP") or request.remote_addr or "?"
+    return request.remote_addr or "?"
+
+
+def hit(key, seconds):
+    """Count one attempt in the current time window. One atomic update, so parallel requests cannot slip past."""
+    window = int(time.time() // seconds)
+    args = ({"_id": f"{key}:{window}"},
+            {"$inc": {"n": 1}, "$setOnInsert": {"expires": utcnow() + timedelta(seconds=seconds * 2)}})
+    try:
+        doc = rate_limits.find_one_and_update(*args, upsert=True, return_document=ReturnDocument.AFTER)
+    except DuplicateKeyError:
+        doc = rate_limits.find_one_and_update(*args, upsert=True, return_document=ReturnDocument.AFTER)
+    return doc["n"]
+
+
+def too_many():
+    return {"error": "Too many requests. Please try again later."}, 429
+
+
 def lock_message(user):
-    """Returns an error message if the account is temporarily locked, else None."""
-    locked, now = user.get("locked_until"), utcnow()
-    if locked and locked > now:
-        mins = int((locked - now).total_seconds() // 60) + 1
-        return f"Too many failed attempts. Try again in {mins} minute(s)."
+    """Call before checking a password or recovery code. The limit is per account AND per network,
+    so a stranger's guesses do not lock the owner out. A higher account-wide cap covers many networks."""
+    pid, secs = user["profile_id"], LOCK_MINUTES * 60
+    if hit(f"try:{pid}:{client_ip()}", secs) > MAX_FAILS or hit(f"acct:{pid}", secs) > ACCOUNT_CAP:
+        return f"Too many failed attempts. Try again in {LOCK_MINUTES} minutes."
     return None
 
 
-def register_failure(user):
-    fails = user.get("failed_logins", 0) + 1
-    upd = {"failed_logins": fails}
-    if fails >= MAX_FAILS:
-        upd = {"failed_logins": 0, "locked_until": utcnow() + timedelta(minutes=LOCK_MINUTES)}
-    users.update_one({"_id": user["_id"]}, {"$set": upd})
+def clear_failures(user):
+    rate_limits.delete_many({"_id": {"$regex": "^" + re.escape(f"try:{user['profile_id']}:{client_ip()}:")}})
 
 
 def password_error(pw):
@@ -271,19 +294,32 @@ def current_user():
     if not pid:
         return None
     u = users.find_one({"profile_id": pid})
-    if not u:
+    if not u or session.get("sv", 0) != u.get("sv", 0):
         session.clear()
+        return None
     return u
 
 
 def login_session(u):
     session.clear()
     session["pid"] = u["profile_id"]
+    session["sv"] = u.get("sv", 0)
     session.permanent = True
 
 
 def unauthorized():
     return {"error": "unauthorized"}, 401
+
+
+@app.after_request
+def security_headers(resp):
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    resp.headers.setdefault("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'self'")
+    if request.is_secure or os.environ.get("RENDER"):
+        resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return resp
 
 
 # ---------------- pages ----------------
@@ -326,6 +362,8 @@ def health():
 @app.get("/api/check")
 def check_available():
     """Live 'is this email / mobile already registered?' check for the sign-up form."""
+    if hit(f"check:{client_ip()}", 600) > 40:
+        return too_many()
     field, value = request.args.get("field", ""), request.args.get("value", "")
     if field == "email":
         v = norm_email(value)
@@ -357,6 +395,8 @@ def find_taken(email, mobile):
 
 @app.post("/api/signup")
 def signup():
+    if hit(f"signup:{client_ip()}", 3600) > 20:
+        return too_many()
     data = json_body()
     if data is None:
         return {"error": "JSON body required"}, 400
@@ -422,6 +462,8 @@ def signup():
 
 @app.post("/api/login")
 def login():
+    if hit(f"login:{client_ip()}", 900) > 60:
+        return too_many()
     data = json_body()
     if data is None:
         return {"error": "JSON body required"}, 400
@@ -439,9 +481,9 @@ def login():
     if msg:
         return {"error": msg}, 429
     if not check_password_hash(user["password_hash"], password):
-        register_failure(user)
         return generic, 401
 
+    clear_failures(user)
     users.update_one({"_id": user["_id"]}, {"$set": {"failed_logins": 0, "locked_until": None, "last_seen": date.today().isoformat()}})
     login_session(user)
     return jsonify(public(user))
@@ -450,6 +492,8 @@ def login():
 @app.post("/api/password/reset")
 def reset_password():
     """Forgot password: Profile ID / mobile / email + recovery code + new password."""
+    if hit(f"reset:{client_ip()}", 900) > 30:
+        return too_many()
     data = json_body()
     if data is None:
         return {"error": "JSON body required"}, 400
@@ -468,14 +512,15 @@ def reset_password():
         return {"error": msg}, 429
     rh = user.get("recovery_hash")
     if not rh or not check_password_hash(rh, code):
-        register_failure(user)
         return generic, 401
 
+    clear_failures(user)
     new_code = new_recovery_code()  # recovery codes are single-use: issue a fresh one
     users.update_one({"_id": user["_id"]}, {"$set": {
         "password_hash": generate_password_hash(new_pw),
         "recovery_hash": generate_password_hash(norm_recovery(new_code)),
-        "failed_logins": 0, "locked_until": None, "updated": utcnow()}})
+        "failed_logins": 0, "locked_until": None, "updated": utcnow()}, "$inc": {"sv": 1}})
+    user = users.find_one({"_id": user["_id"]})
     login_session(user)
     return jsonify({**public(user), "recovery_code": new_code})
 
@@ -493,8 +538,8 @@ def regenerate_recovery_code():
     if msg:
         return {"error": msg}, 429
     if not check_password_hash(u["password_hash"], str(data.get("password") or "")):
-        register_failure(u)
         return {"errors": {"password": "Password is incorrect."}}, 400
+    clear_failures(u)
     code = new_recovery_code()
     users.update_one({"_id": u["_id"]}, {"$set": {"recovery_hash": generate_password_hash(norm_recovery(code)), "updated": utcnow()}})
     return {"recovery_code": code}
@@ -569,12 +614,17 @@ def change_password():
     data = json_body()
     if data is None:
         return {"error": "JSON body required"}, 400
+    msg = lock_message(u)
+    if msg:
+        return {"error": msg}, 429
     if not check_password_hash(u["password_hash"], str(data.get("current") or "")):
         return {"errors": {"current": "Current password is incorrect."}}, 400
     err = password_error(data.get("new"))
     if err:
         return {"errors": {"new": err}}, 400
-    users.update_one({"_id": u["_id"]}, {"$set": {"password_hash": generate_password_hash(data["new"]), "updated": utcnow()}})
+    users.update_one({"_id": u["_id"]}, {"$set": {"password_hash": generate_password_hash(data["new"]), "updated": utcnow()}, "$inc": {"sv": 1}})
+    clear_failures(u)
+    login_session(users.find_one({"_id": u["_id"]}))
     return {"ok": True}
 
 
@@ -1421,7 +1471,7 @@ PRIVACY_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <h2>What we collect</h2><p>Your name, email, mobile number, date of birth, gender, height, weight, goal weight, goal, diet, activity level and notes. Your workout ticks and workout days, exercise timings, GPS routes you choose to track (with distance and time), posts you create, weight and body measurements, and the date you last opened the app. On Android, with your permission, the phone step sensor counts steps during walks and runs. Otherwise steps are estimated. Calories are estimates.</p>
 <h2>Why</h2><p>To run your account, record your workouts and show your progress. We do not sell your data or use it for advertising.</p>
 <h2>Location</h2><p>Your location is used only while you record a walk, run or ride. On Android, recording can continue with the screen off and shows a notification while it does.</p>
-<h2>Sharing and third parties</h2><p>Data is stored in the database and hosting services used to run the app. When a map is shown, Google Maps receives your IP address and the area you view. A post is private unless you choose to share it by link. Anyone with that link can see your first name, the title, caption and summary; the first and last 200 m of the route are hidden.</p>
+<h2>Sharing and third parties</h2><p>Data is stored in the database and hosting services used to run the app. When a map is shown, Google Maps receives your IP address and the area you view. To name the place where an activity or exercise starts, your coordinates are sent to OpenStreetMap (Nominatim). A post is private unless you choose to share it by link. Anyone with that link can see your first name, the title, caption and summary; the first and last 200 m of the route are hidden.</p>
 <h2>Security</h2><p>Passwords are stored as hashes, never as plain text.</p>
 <h2>Retention, download and deletion</h2><p>We keep your data while your account exists. In Profile you can download your data (CSV) or delete your account and its data. You can also email us to ask for access, correction or deletion.</p>
 <h2>Not medical advice</h2><p>SweatFitLog is a general fitness tracker. Talk to a doctor before starting an exercise or weight loss plan.</p>
@@ -1493,7 +1543,6 @@ def delete_account():
     if msg:
         return {"error": msg}, 429
     if not check_password_hash(u["password_hash"], str(data.get("password") or "")):
-        register_failure(u)
         return {"errors": {"password": "Password is incorrect."}}, 400
     pid = u["profile_id"]
     user_progress.delete_many({"user": pid})

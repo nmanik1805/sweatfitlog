@@ -2,8 +2,6 @@ name: Build iPhone app (IPA)
 
 on:
   workflow_dispatch:        # run it from the Actions tab
-  push:
-    paths: ["ios-app/**", "static/index.html", ".github/workflows/ios-ipa.yml"]
 
 jobs:
   ipa:
