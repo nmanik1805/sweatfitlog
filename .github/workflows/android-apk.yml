@@ -31,16 +31,6 @@ jobs:
           npx cap add android
           python3 scripts/patch_android.py
           npx cap sync android
-      - name: Use a fixed signing key (so each new APK installs over the old one)
-        env:
-          KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
-        run: |
-          if [ -n "$KS" ]; then
-            mkdir -p ~/.android && echo "$KS" | base64 -d > ~/.android/debug.keystore
-            echo "Fixed signing key in use"
-          else
-            echo "No DEBUG_KEYSTORE_B64 secret: using a temporary key (updates will need an uninstall first)"
-          fi
       - name: Build debug APK
         working-directory: android-app/android
         run: ./gradlew assembleDebug --no-daemon
@@ -48,6 +38,18 @@ jobs:
         run: |
           mkdir -p dist
           cp android-app/android/app/build/outputs/apk/debug/app-debug.apk dist/SweatFitLog.apk
+      # Sign with the saved key explicitly: Gradle does not always look for it in ~/.android on GitHub runners.
+      - name: Sign with the fixed key and show the certificate
+        env:
+          KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS" ]; then echo "::error::Secret DEBUG_KEYSTORE_B64 is missing"; exit 1; fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/sign.keystore"
+          SIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          "$SIGNER" sign --ks "$RUNNER_TEMP/sign.keystore" --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android dist/SweatFitLog.apk
+          "$SIGNER" verify --print-certs dist/SweatFitLog.apk
+          rm -f "$RUNNER_TEMP/sign.keystore" dist/*.idsig
       - uses: actions/upload-artifact@v4
         with:
           name: SweatFitLog              # name of the downloaded zip
