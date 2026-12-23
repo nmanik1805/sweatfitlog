@@ -51,7 +51,7 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
 PID_RE = re.compile(r"^SFL(\d{5}|[A-Z0-9]{6})$")  # new IDs: SFL + 5 digits. Older 6-character IDs still log in.
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # recovery codes: no 0/O/1/I to avoid mix-ups
 MAX_FAILS, LOCK_MINUTES = 5, 15
-MAX_WEEK, MAX_DAY, MAX_IDX = 52, 6, 19
+MAX_WEEK, MAX_DAY, MAX_IDX = 520, 6, 19      # plan weeks are not limited to 12 (520 weeks = 10 years)
 DUMMY_HASH = generate_password_hash("not-a-real-password")
 
 _indexes_ready = False

@@ -57,6 +57,10 @@ h1{font-size:1.3rem;margin:4px 0 2px}
 .wk{border:1px solid var(--line);border-radius:10px;padding:6px 0;text-align:center;font-size:.75rem;background:var(--bg);color:var(--text);cursor:pointer}
 .wk b{display:block;font-size:.9rem}
 .wk.cur{border-color:var(--accent)}
+.wk.now{box-shadow:0 0 0 2px var(--accent) inset}
+.wk.fut{opacity:.65}
+.pg{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:8px;padding:2px 10px;cursor:pointer;font-size:1rem}
+.pg:disabled{opacity:.35;cursor:default}
 .wk.done{background:var(--okbg);border-color:var(--ok)}
 .foot{display:flex;justify-content:space-between;gap:8px;margin-top:6px}
 .link{background:none;border:none;color:var(--muted);text-decoration:underline;font-size:.8rem;cursor:pointer;padding:8px 0}
@@ -438,6 +442,7 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
           <button id="next" aria-label="Next week">&#8594;</button>
         </div>
         <div class="bar"><i id="wbar"></i></div>
+        <div style="text-align:center;margin-top:8px"><button class="link" id="toNow" type="button" hidden>Go to this week</button></div>
       </div>
 
       <div class="card" id="timerCard">
@@ -456,12 +461,12 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
       <div id="day"></div>
 
       <div class="card">
-        <div class="dayhead"><h2>All weeks</h2><span class="pct">Tap a week to open it</span></div>
+        <div class="dayhead"><h2>All weeks</h2><span class="pct"><button class="pg" id="wkPgPrev" type="button" aria-label="Earlier weeks">&#8249;</button> <span id="wkPgLbl">Weeks 1-12</span> <button class="pg" id="wkPgNext" type="button" aria-label="Later weeks">&#8250;</button></span></div>
         <div class="weeks" id="weeks"></div>
       </div>
 
       <div class="foot">
-        <button class="link" id="resetWeek">Clear this week</button>
+        <button class="link" id="resetWeek">Clear today</button>
       </div>
     </div>
 
@@ -650,7 +655,7 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
       <div class="card">
         <h2>Weekly completion</h2>
         <div id="dWeekChart"></div>
-        <div class="hint">Bars are weeks 1-12. Blue is the week selected in Workouts.</div>
+        <div class="hint" id="dChartHint"></div>
       </div>
       <div class="card">
         <div class="weekrow">
@@ -828,6 +833,17 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
   <button class="nb" data-tab="you" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/></svg><span>You</span></button>
 </nav>
 
+<div class="modal confirm" id="dlg" hidden>
+  <div class="cbox">
+    <h2 id="dlgTitle"></h2>
+    <div class="hint" id="dlgText" style="font-size:.88rem;white-space:pre-line;line-height:1.45"></div>
+    <div class="row2" style="margin-top:16px">
+      <button class="btn secondary" id="dlgNo" type="button" style="margin-top:0"></button>
+      <button class="btn" id="dlgOk" type="button" style="margin-top:0"></button>
+    </div>
+  </div>
+</div>
+
 <div class="modal confirm" id="confirm" hidden>
   <div class="cbox">
     <h2>Close the application?</h2>
@@ -927,10 +943,7 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
     </div>
     <button class="btn" id="rmShare" type="button" style="margin-top:14px">Share image</button>
     <button class="btn secondary" id="rmPost" type="button" style="margin-top:10px">Post to feed</button>
-    <div class="row2" style="margin-top:10px">
-      <button class="btn secondary" id="rmGpx" type="button" style="margin-top:0">Download GPX</button>
-      <button class="btn danger" id="rmDel" type="button" style="margin-top:0">Delete route</button>
-    </div>
+    <button class="btn danger" id="rmDel" type="button" style="margin-top:10px">Delete route</button>
   </div>
 </div>
 
@@ -976,7 +989,7 @@ var ORDER=DAYS.map(function(day){
   idx.sort(function(a,b){return ((day.ex[a][0]==="Steps")?0:1)-((day.ex[b][0]==="Steps")?0:1)||a-b;});
   return idx;
 });
-var WEEKS=12, LASTKEY="sfl.last";
+var PAGE=12, MAXWEEK=520, LASTKEY="sfl.last";      // no 12-week limit: the weekly plan repeats; weeks are shown 12 at a time
 var me=null, loggedIn=false, flushing=false, section="work", stats=null, mSel="waist", statsTimer=null;
 var state={week:1,day:(new Date().getDay()+6)%7,done:{},pending:[]};
 function $(id){return document.getElementById(id);}
@@ -985,7 +998,8 @@ function $(id){return document.getElementById(id);}
 function skey(){return "sfl.v3."+(me?me.profile_id:"anon");}
 function load(){
   state.done={};state.pending=[];state.week=1;
-  try{var s=localStorage.getItem(skey());if(s){var o=JSON.parse(s);state.done=o.done||{};state.week=o.week||1;state.pending=o.pending||[];}}catch(e){}
+  try{var s=localStorage.getItem(skey());if(s){var o=JSON.parse(s);state.done=o.done||{};state.pending=o.pending||[];}}catch(e){}
+  state.week=currentPlanWeek();state.day=todayDayIdx();                    // always open on this week and today
 }
 function save(){try{localStorage.setItem(skey(),JSON.stringify({week:state.week,done:state.done,pending:state.pending}));}catch(e){}}
 function cacheProfile(){try{localStorage.setItem(LASTKEY,JSON.stringify(me));}catch(e){}}
@@ -1277,6 +1291,62 @@ $("genRecovery").onclick=function(){
     else setMsg("rcMsg",e.status?e.message:"You are offline. Connect to the internet to generate a code.");
   }).then(function(){btn.disabled=false;});
 };
+/* ---------- our own dialog (instead of the browser's confirm box) ---------- */
+var dlgCb=null,locShownAt=0;
+function askDialog(o){
+  $("dlgTitle").textContent=o.title||"";$("dlgText").textContent=o.text||"";
+  $("dlgOk").textContent=o.ok||"OK";$("dlgOk").className="btn"+(o.danger?" danger":"");
+  $("dlgNo").textContent=o.cancel||"Cancel";
+  dlgCb={ok:o.onOk,no:o.onCancel};
+  $("dlg").hidden=false;
+}
+function finishDlg(accept){
+  if(!dlgCb)return;
+  var cb=dlgCb;dlgCb=null;$("dlg").hidden=true;
+  var f=accept?cb.ok:cb.no;if(f)setTimeout(f,0);
+}
+$("dlgOk").onclick=function(){finishDlg(true);};
+$("dlgNo").onclick=function(){finishDlg(false);};
+
+/* ---------- location permission: explain first, then let the phone ask ---------- */
+function locConsent(){try{return localStorage.getItem("sfl_loc_ok")==="1";}catch(e){return false;}}
+function locState(cb){
+  try{
+    if(navigator.permissions&&navigator.permissions.query){
+      navigator.permissions.query({name:"geolocation"}).then(function(r){cb(r.state);},function(){cb("unknown");});return;
+    }
+  }catch(e){}
+  cb("unknown");
+}
+function showLocationBlocked(retry){
+  if(Date.now()-locShownAt<60000)return;locShownAt=Date.now();
+  var BG=(typeof NATIVE_APP!=="undefined"&&NATIVE_APP&&nativeBG())||null;
+  askDialog({
+    title:"Location is turned off",
+    text:BG
+      ?"SweatFitLog can't record your route without location.\n\nOpen Settings > Permissions > Location and choose \u201CAllow all the time\u201D (or \u201CAllow only while using the app\u201D), then come back and start again."
+      :"SweatFitLog can't record your route without location.\n\nTap the lock icon in your browser's address bar, open Permissions > Location, choose Allow, then try again.",
+    ok:BG?"Open settings":"Try again",cancel:"Close",
+    onOk:function(){
+      if(BG&&BG.openSettings){try{BG.openSettings();}catch(e){}}
+      else if(retry){locShownAt=0;retry();}
+    }
+  });
+}
+function ensureLocation(cb){
+  locState(function(st){
+    if(st==="granted"){cb(true);return;}
+    if(st==="denied"){showLocationBlocked(function(){ensureLocation(cb);});cb(false);return;}
+    if(st==="unknown"&&locConsent()){cb(true);return;}
+    askDialog({
+      title:"Allow location access?",
+      text:"SweatFitLog uses your location to draw your route and measure distance, pace and speed while you walk, run or cycle. Your route is saved to your account.\n\nNext, your phone will ask you to confirm. Choose \u201CWhile using the app\u201D, or \u201CAllow all the time\u201D in the Android app so tracking keeps going when the screen is off.",
+      ok:"Allow location",cancel:"Not now",
+      onOk:function(){try{localStorage.setItem("sfl_loc_ok","1");}catch(e){}cb(true);},
+      onCancel:function(){cb(false);toast("Location is needed to record your route.");}
+    });
+  });
+}
 function askClose(){$("confirm").hidden=false;}
 function hideConfirm(){$("confirm").hidden=true;}
 $("cfStay").onclick=function(){hideConfirm();if(history.state&&history.state.o==="root")pushNav("home");};
@@ -1324,6 +1394,20 @@ function pull(){
 
 /* ---------- tracker logic ---------- */
 function k(w,d,i){return w+"-"+d+"-"+i;}
+/* plan weeks follow the calendar: week 1 is the Monday-to-Sunday week the account was created in */
+function dayNum(iso){var p=String(iso).split("-");return Math.floor(Date.UTC(+p[0],+p[1]-1,+p[2])/864e5);}
+function planStartMonday(){var n=dayNum((me&&me.member_since)||todayLocal());return n-((n+3)%7);}      // 1 Jan 1970 was a Thursday
+function currentPlanWeek(){return Math.min(MAXWEEK,Math.max(1,Math.floor((dayNum(todayLocal())-planStartMonday())/7)+1));}
+function weekStartIso(w){var d=new Date((planStartMonday()+(w-1)*7)*864e5);return d.getUTCFullYear()+"-"+z2(d.getUTCMonth()+1)+"-"+z2(d.getUTCDate());}
+function weekRel(w){var c=currentPlanWeek();return w<c?-1:(w>c?1:0);}
+function dayEditable(w,d){return weekRel(w)===0&&d===todayDayIdx();}     // only today, in the current week
+function lockReason(w,d){
+  var r=weekRel(w);
+  if(r<0)return "Past week: you can look, but it can't be changed.";
+  if(r>0)return "Upcoming week: it opens on "+fmtDate(weekStartIso(w))+".";
+  return d<todayDayIdx()?"Previous day: locked. Only today's exercises can be ticked.":"Upcoming day: it unlocks on "+fmtDate(addDays(weekStartIso(w),d))+".";
+}
+function weekPageStart(w){return Math.floor((w-1)/PAGE)*PAGE+1;}
 function dayCount(w,d){var n=0,t=DAYS[d].ex.length;for(var i=0;i<t;i++)if(state.done[k(w,d,i)])n++;return [n,t];}
 function weekCount(w){var n=0,t=0;for(var d=0;d<7;d++){var c=dayCount(w,d);n+=c[0];t+=c[1];}return [n,t];}
 function setDone(w,d,i,v,dt){
@@ -1334,28 +1418,31 @@ function setDone(w,d,i,v,dt){
 
 function render(){
   var w=state.week, wc=weekCount(w), pct=Math.round(wc[0]/wc[1]*100);
-  $("wtitle").textContent="Week "+w+" of "+WEEKS;
+  var rel=weekRel(w);
+  $("wtitle").textContent="Week "+w+(rel===0?" \u00B7 This week":(rel<0?" \u00B7 Past":" \u00B7 Upcoming"));
+  $("toNow").hidden=rel===0;
+  $("resetWeek").hidden=rel!==0;
   $("wpct").textContent=wc[0]+" of "+wc[1]+" done ("+pct+"%)";
   $("wbar").style.width=pct+"%";
   $("prev").disabled=w<=1;
-  $("next").disabled=w>=WEEKS;
+  $("next").disabled=w>=MAXWEEK;
 
   var tabs=$("tabs");tabs.innerHTML="";
   DAYS.forEach(function(day,d){
     var c=dayCount(w,d),b=document.createElement("button");
-    b.className="tab"+(d===state.day?" sel":"")+(c[0]===c[1]?" full":"")+(isPastDay(d)?" past":"");
+    b.className="tab"+(d===state.day?" sel":"")+(c[0]===c[1]?" full":"")+(!dayEditable(w,d)?" past":"");
     b.innerHTML=day.d+"<small>"+(c[0]===c[1]?"\u2713":c[0]+"/"+c[1])+"</small>";
     b.onclick=function(){state.day=d;render();};
     tabs.appendChild(b);
   });
 
-  var d=state.day, day=DAYS[d], c=dayCount(w,d), box=$("day"), locked=isPastDay(d);
+  var d=state.day, day=DAYS[d], c=dayCount(w,d), box=$("day"), locked=!dayEditable(w,d);
   box.innerHTML="";
   var head=document.createElement("div");head.className="dayhead";
   head.innerHTML="<h2>"+day.d+": "+day.f+"</h2><span class='pct'>"+c[0]+"/"+c[1]+"</span>";
   box.appendChild(head);
   if(c[0]===c[1]){var m=document.createElement("div");m.className="msg";m.textContent="Day complete. Great work!";box.appendChild(m);}
-  if(locked){var lm=document.createElement("div");lm.className="lockmsg";lm.textContent="\uD83D\uDD12 Previous day: locked. Only today's exercises can be ticked.";box.appendChild(lm);}
+  if(locked){var lm=document.createElement("div");lm.className="lockmsg";lm.textContent="\uD83D\uDD12 "+lockReason(w,d);box.appendChild(lm);}
   var q=document.createElement("div");q.className="quick";
   if(!locked&&c[0]<c[1]){var b1=document.createElement("button");b1.className="chip";b1.textContent="Mark all done";b1.onclick=function(){markDay(w,d,true);};q.appendChild(b1);}
   if(!locked&&w>1){var gain=0;day.ex.forEach(function(e,i){if(state.done[k(w-1,d,i)]&&!state.done[k(w,d,i)])gain++;});
@@ -1367,20 +1454,23 @@ function render(){
     b.className="item"+(on?" on":"")+(locked?" locked":"");
     var main=document.createElement("button");main.className="main";
     main.setAttribute("aria-pressed",on);
-    if(locked){main.disabled=true;main.title="Previous days are locked";}
+    if(locked){main.disabled=true;main.title=lockReason(w,d);}
     main.innerHTML="<span class='box'>"+(on?"\u2713":"")+"</span><span><div class='name'></div><div class='sets'></div></span>";
     main.querySelector(".name").textContent=e[0];
     main.querySelector(".sets").textContent=e[1];
-    main.onclick=function(){if(isPastDay(d)){toast("Previous days are locked.");return;}setDone(w,d,i,!state.done[k(w,d,i)]);save();render();setStatus();flush().then(scheduleStats);};
+    main.onclick=function(){if(!dayEditable(w,d)){toast(lockReason(w,d));return;}setDone(w,d,i,!state.done[k(w,d,i)]);save();render();setStatus();flush().then(scheduleStats);};
     b.appendChild(main);
     if(e[2]){var h=document.createElement("button");h.className="how";h.textContent="How to";h.onclick=function(){openHow(e);};b.appendChild(h);}
     box.appendChild(b);
   });
 
   var wk=$("weeks");wk.innerHTML="";
-  for(var n=1;n<=WEEKS;n++){(function(n){
+  var pg0=weekPageStart(w),nowW=currentPlanWeek();
+  $("wkPgLbl").textContent="Weeks "+pg0+"-"+(pg0+PAGE-1);
+  $("wkPgPrev").disabled=pg0<=1;$("wkPgNext").disabled=pg0+PAGE>MAXWEEK;
+  for(var n=pg0;n<pg0+PAGE&&n<=MAXWEEK;n++){(function(n){
     var c2=weekCount(n),p=Math.round(c2[0]/c2[1]*100),b=document.createElement("button");
-    b.className="wk"+(n===w?" cur":"")+(p===100?" done":"");
+    b.className="wk"+(n===w?" cur":"")+(p===100?" done":"")+(n===nowW?" now":"")+(n>nowW?" fut":"");
     b.innerHTML="W"+n+"<b>"+p+"%</b>";
     b.onclick=function(){state.week=n;save();render();window.scrollTo(0,0);};
     wk.appendChild(b);
@@ -1390,15 +1480,19 @@ function render(){
 }
 
 $("prev").onclick=function(){if(state.week>1){state.week--;save();render();}};
-$("next").onclick=function(){if(state.week<WEEKS){state.week++;save();render();}};
+$("next").onclick=function(){if(state.week<MAXWEEK){state.week++;save();render();}};
+$("toNow").onclick=function(){state.week=currentPlanWeek();state.day=todayDayIdx();save();render();};
+$("wkPgPrev").onclick=function(){var s0=weekPageStart(state.week)-PAGE;if(s0>=1){state.week=s0;save();render();}};
+$("wkPgNext").onclick=function(){var s0=weekPageStart(state.week)+PAGE;if(s0<=MAXWEEK){state.week=s0;save();render();}};
 $("resetWeek").onclick=function(){
   var btn=this;
-  if(!window.__confirmReset){window.__confirmReset=true;btn.textContent="Tap again to clear Week "+state.week;
-    setTimeout(function(){window.__confirmReset=false;btn.textContent="Clear this week";},4000);return;}
-  window.__confirmReset=false;btn.textContent="Clear this week";
-  var w=state.week;
+  if(weekRel(state.week)!==0)return;
+  if(!window.__confirmReset){window.__confirmReset=true;btn.textContent="Tap again to clear today";
+    setTimeout(function(){window.__confirmReset=false;btn.textContent="Clear today";},4000);return;}
+  window.__confirmReset=false;btn.textContent="Clear today";
+  var w=state.week,td=todayDayIdx();
   Object.keys(state.done).forEach(function(key){
-    var p=key.split("-");if(+p[0]===w)setDone(w,+p[1],+p[2],false);
+    var p=key.split("-");if(+p[0]===w&&+p[1]===td)setDone(w,td,+p[2],false);
   });
   save();render();flush();
 };
@@ -1414,6 +1508,7 @@ document.addEventListener("keydown",function(ev){if(ev.key==="Escape"){hideConfi
 window.addEventListener("popstate",function(){
   var atRoot=!!(history.state&&history.state.o==="root");
   function rearm(){if(atRoot)pushNav("home");}
+  if(dlgCb){var dcb=dlgCb;dlgCb=null;$("dlg").hidden=true;if(dcb.no)setTimeout(dcb.no,0);rearm();return;}
   if(!$("confirm").hidden){hideConfirm();rearm();return;}
   if(!$("onboard").hidden){rearm();return;}                                  // the welcome steps ignore Back
   if(!$("privacy").hidden){hidePrivacy();rearm();return;}
@@ -1469,12 +1564,12 @@ function renderStrip(){
 
 /* ---------- quick log ---------- */
 function markDay(w,d,val){
-  if(isPastDay(d)){toast("Previous days are locked.");return;}
+  if(!dayEditable(w,d)){toast(lockReason(w,d));return;}
   DAYS[d].ex.forEach(function(e,i){if(!!state.done[k(w,d,i)]!==val)setDone(w,d,i,val);});
   save();render();setStatus();flush().then(scheduleStats);
 }
 function copyLast(w,d){
-  if(isPastDay(d)){toast("Previous days are locked.");return;}
+  if(!dayEditable(w,d)){toast(lockReason(w,d));return;}
   DAYS[d].ex.forEach(function(e,i){if(state.done[k(w-1,d,i)]&&!state.done[k(w,d,i)])setDone(w,d,i,true);});
   save();render();setStatus();flush().then(scheduleStats);
 }
@@ -1521,15 +1616,16 @@ function donutSVG(segs,center,sub){
 }
 function legendHTML(items){return items.map(function(i){return '<span><i class="'+i[0]+'"></i>'+i[1]+(i[2]===undefined?'':': '+i[2])+'</span>';}).join("");}
 
-function weekChartSVG(a,cur){
+function weekChartSVG(a,cur,off){
+  off=off||0;
   var W=320,H=130,pl=6,pb=18,pt=8,bw=(W-pl*2)/a.length,ch=H-pb-pt;
   var s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Weekly completion chart">';
   [0,50,100].forEach(function(v){var y=pt+ch-ch*v/100;s+='<line x1="'+pl+'" x2="'+(W-pl)+'" y1="'+y+'" y2="'+y+'" class="gridl"/>';});
   a.forEach(function(p,i){
     var h=ch*p/100,x=pl+i*bw+4,y=pt+ch-h,w=bw-8;
     s+='<rect x="'+x+'" y="'+pt+'" width="'+w+'" height="'+ch+'" rx="3" class="barbg"/>';
-    if(p>0)s+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="3" class="'+(i+1===cur?"barcur":"barfill")+'"><title>Week '+(i+1)+': '+p+'%</title></rect>';
-    s+='<text x="'+(x+w/2)+'" y="'+(H-5)+'" text-anchor="middle" class="axis">'+(i+1)+'</text>';
+    if(p>0)s+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="3" class="'+(off+i+1===cur?"barcur":"barfill")+'"><title>Week '+(off+i+1)+': '+p+'%</title></rect>';
+    s+='<text x="'+(x+w/2)+'" y="'+(H-5)+'" text-anchor="middle" class="axis">'+(off+i+1)+'</text>';
   });
   return s+'</svg>';
 }
@@ -1602,27 +1698,30 @@ function renderGoals(){
 function renderDash(){
   if(!me)return;
   var totalEx=0,doneEx=0,daysDone=0,daysPart=0,weeksDone=0,best=0,bestW=0,wk=[];
-  for(var w=1;w<=WEEKS;w++){
+  var nowW=currentPlanWeek(),pg0=weekPageStart(state.week);
+  for(var w=1;w<=nowW;w++){                                   // weeks that have started so far
     var c=weekCount(w),pct=Math.round(c[0]/c[1]*100);
-    doneEx+=c[0];totalEx+=c[1];wk.push(pct);
+    doneEx+=c[0];totalEx+=c[1];
     if(pct===100)weeksDone++;
     if(pct>best){best=pct;bestW=w;}
     for(var d=0;d<7;d++){var dc=dayCount(w,d);if(dc[0]===dc[1])daysDone++;else if(dc[0]>0)daysPart++;}
   }
-  var pctEx=Math.round(doneEx/totalEx*100),totalDays=WEEKS*7,notStarted=totalDays-daysDone-daysPart;
+  for(var w2=pg0;w2<pg0+PAGE;w2++){var c3=weekCount(w2);wk.push(Math.round(c3[0]/c3[1]*100));}     // the 12 bars shown
+  var pctEx=Math.round(doneEx/totalEx*100),totalDays=nowW*7,notStarted=totalDays-daysDone-daysPart;
   $("dDonutEx").innerHTML=donutSVG([{v:doneEx,cls:"dn-ok",label:"Done"},{v:totalEx-doneEx,cls:"dn-none",label:"Left"}],pctEx+"%","exercises done");
   $("dLegEx").innerHTML=legendHTML([["sw-ok","Done",doneEx],["sw-none","Left",totalEx-doneEx]]);
   $("dDonutDays").innerHTML=donutSVG([{v:daysDone,cls:"dn-ok",label:"Complete"},{v:daysPart,cls:"dn-part",label:"In progress"},{v:notStarted,cls:"dn-none",label:"Not started"}],daysDone+"/"+totalDays,"days complete");
   $("dLegDays").innerHTML=legendHTML([["sw-ok","Complete",daysDone],["sw-part","In progress",daysPart],["sw-none","Not started",notStarted]]);
   $("dOverall").textContent=pctEx+"%";
   $("dDays").textContent=daysDone+"/"+totalDays;
-  $("dWeeks").textContent=weeksDone+"/"+WEEKS;
+  $("dWeeks").textContent=weeksDone+"/"+nowW;
   $("dEx").textContent=doneEx+" of "+totalEx;
   $("dBest").textContent=best?("Week "+bestW+" ("+best+"%)"):"-";
   $("dEmpty").textContent=doneEx===0?"Nothing logged yet. Open Workouts and tick your first exercise to see your progress here.":"";
   var cw=weekCount(state.week);
   $("dThisWeek").textContent="Week "+state.week+": "+cw[0]+" of "+cw[1]+" ("+Math.round(cw[0]/cw[1]*100)+"%)";
-  $("dWeekChart").innerHTML=weekChartSVG(wk,state.week);
+  $("dWeekChart").innerHTML=weekChartSVG(wk,state.week,pg0-1);
+  $("dChartHint").textContent="Bars are weeks "+pg0+"-"+(pg0+PAGE-1)+". The highlighted bar is the week selected in Workouts.";
 
   var box=$("dDayBars");box.innerHTML="";
   DAYS.forEach(function(day,d){
@@ -1734,7 +1833,7 @@ $("mSave").onclick=function(){
 /* personal bests and badges */
 function renderBests(){
   var totalEx=0,doneEx=0,fullDays=0,fullWeeks=0,bestPct=0,bestW=0;
-  for(var w=1;w<=WEEKS;w++){
+  for(var w=1;w<=currentPlanWeek();w++){
     var c=weekCount(w),pct=Math.round(c[0]/c[1]*100);
     doneEx+=c[0];totalEx+=c[1];
     if(pct>bestPct){bestPct=pct;bestW=w;}
@@ -1806,7 +1905,7 @@ function makeShareCard(includeWeight,mode,dateIso){
     var wk=stats?stats.week:{active_days:0,goal:me.weekly_goal||4};
     c.font="800 260px Arial, sans-serif";c.fillText(wk.active_days+"/"+wk.goal,540,640);
     c.font="400 54px Arial, sans-serif";c.fillText("workout days this week",540,720);
-    var totalEx=0,doneEx=0;for(var w=1;w<=WEEKS;w++){var cc=weekCount(w);doneEx+=cc[0];totalEx+=cc[1];}
+    var totalEx=0,doneEx=0;for(var w=1;w<=currentPlanWeek();w++){var cc=weekCount(w);doneEx+=cc[0];totalEx+=cc[1];}
     lines.push(sw+"-week streak","Plan "+Math.round(doneEx/totalEx*100)+"% complete");
   }
   if(includeWeight){var log=me.weight_log||[];if(log.length>1){var ch=r1(log[log.length-1].kg-log[0].kg);lines.push((ch>0?"+":"")+ch+" kg since I started");}}
@@ -2329,8 +2428,9 @@ $("hPrev").onclick=function(){if(hOff<51){hOff++;renderHistory();}};
 $("hNext").onclick=function(){if(hOff>0){hOff--;renderHistory();}};
 
 function renderPlanDetail(){
-  $("dWeekTitle").textContent="Plan week "+state.week+" of "+WEEKS;
-  $("dPrev").disabled=state.week<=1;$("dNext").disabled=state.week>=WEEKS;
+  var rel2=weekRel(state.week);
+  $("dWeekTitle").textContent="Plan week "+state.week+(rel2===0?" \u00B7 This week":(rel2<0?" \u00B7 Past":" \u00B7 Upcoming"));
+  $("dPrev").disabled=state.week<=1;$("dNext").disabled=state.week>=MAXWEEK;
   var box=$("dDetail");box.innerHTML="";
   DAYS.forEach(function(day,d){
     var c=dayCount(state.week,d),row=document.createElement("div");row.className="hrow"+(c[0]===c[1]?" on":"");
@@ -2350,7 +2450,7 @@ function renderPlanDetail(){
   });
 }
 $("dPrev").onclick=function(){if(state.week>1){state.week--;save();renderDash();}};
-$("dNext").onclick=function(){if(state.week<WEEKS){state.week++;save();renderDash();}};
+$("dNext").onclick=function(){if(state.week<MAXWEEK){state.week++;save();renderDash();}};
 
 /* ---------- one-time setup of the new controls ---------- */
 function initFeatures(){
@@ -2408,10 +2508,13 @@ function reverseGeocode(lat,lng){
 }
 function captureLocation(cb){
   if(!navigator.geolocation){cb("");return;}
-  navigator.geolocation.getCurrentPosition(function(pos){
-    var lat=pos.coords.latitude,lng=pos.coords.longitude,plain=lat.toFixed(4)+", "+lng.toFixed(4);
-    reverseGeocode(lat,lng).then(function(name){cb(name||plain);});
-  },function(){cb("");},{enableHighAccuracy:false,timeout:12000,maximumAge:60000});
+  locState(function(st){
+    if(st==="denied"||(st==="prompt"&&!locConsent())){cb("");return;}      // never pop up the browser's own box from here
+    navigator.geolocation.getCurrentPosition(function(pos){
+      var lat=pos.coords.latitude,lng=pos.coords.longitude,plain=lat.toFixed(4)+", "+lng.toFixed(4);
+      reverseGeocode(lat,lng).then(function(name){cb(name||plain);});
+    },function(){cb("");},{enableHighAccuracy:false,timeout:12000,maximumAge:60000});
+  });
 }
 
 function actsKey(){return skey()+".acts";}
@@ -2576,7 +2679,7 @@ function startNativeWatch(BG){
     requestPermissions:true,stale:false,distanceFilter:3
   },function(loc,err){
     if(err){
-      if(err.code==="NOT_AUTHORIZED"){setGpsPill("Location denied","bad");if(window.confirm("SweatFitLog needs location permission (choose 'Allow all the time' for tracking with the screen off). Open settings now?"))BG.openSettings();}
+      if(err.code==="NOT_AUTHORIZED"){setGpsPill("Location denied","bad");showLocationBlocked();}
       else onGpsError({code:2});
       return;
     }
@@ -2610,6 +2713,7 @@ function stopGpsWatch(){
 function onGpsError(err){
   var msg=err.code===1?"Location denied":(err.code===2?"GPS unavailable":"GPS timeout");
   setGpsPill(msg,"bad");
+  if(err.code===1)showLocationBlocked(function(){if(gpsTrack&&gpsTrack.status==="running")startGpsSensors();});
 }
 function onGpsPosition(pos){
   var c=pos.coords,acc=Math.round(c.accuracy||999),ll={lat:c.latitude,lng:c.longitude};
@@ -2820,7 +2924,7 @@ function renderTrackHistory(){
 }
 function renderDashGps(){if(section==="dash")renderHistory();else if(section==="home")renderHome();}
 
-/* route detail modal, km splits & GPX export */
+/* route detail modal & km splits */
 function computeSplits(pts){
   if(!pts||pts.length<2)return [];
   var splits=[],cum=0,nextKm=1000,lastKmT=pts[0][2]||0;
@@ -2894,19 +2998,6 @@ function openRouteModal(id){
 }
 function hideRouteModal(){$("routeModal").hidden=true;}
 function closeRouteModal(){if(!backNav("routemodal"))hideRouteModal();}
-function downloadGPX(act){
-  if(!act)return;
-  var pts=act.points||[],startMs=Date.parse(act.start)||Date.now();
-  var esc=function(s){return String(s||"").replace(/[<>&'"]/g,"");};
-  var trkpts=pts.map(function(p){
-    var iso=new Date(startMs+(p[2]||0)*1000).toISOString();
-    return '<trkpt lat="'+p[0]+'" lon="'+p[1]+'">'+(p[3]!=null?'<ele>'+p[3]+'</ele>':'')+'<time>'+iso+'</time></trkpt>';
-  }).join("\n");
-  var xml='<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="SweatFitLog"><trk><name>'+esc(act.title)+'</name><type>'+esc(act.type)+'</type><trkseg>\n'+trkpts+'\n</trkseg></trk></gpx>';
-  var blob=new Blob([xml],{type:"application/gpx+xml"}),url=URL.createObjectURL(blob),a=document.createElement("a");
-  a.href=url;a.download="sweatfitlog-"+act.date+"-"+act.type+".gpx";document.body.appendChild(a);a.click();a.remove();
-  setTimeout(function(){URL.revokeObjectURL(url);},1000);
-}
 function initTrackView(){
   if(gpsTrack)$("actPick").value=gpsTrack.type;else if(run)$("actPick").value="ex:"+run.name;
   updateExHint();updateTrackControls();renderTrackHistory();
@@ -2929,22 +3020,25 @@ $("btnMapType").onclick=function(){mapTypeIdx=(mapTypeIdx+1)%MAP_TYPES.length;$(
 $("gBack").onclick=function(){goTab("home");};
 $("gExpand").onclick=function(){var m=$("gMore");m.hidden=!m.hidden;};
 $("btnRecenter").onclick=function(){liveFollow=true;$("btnRecenter").classList.add("on");if(liveMap&&liveMarker&&liveMarker.getPosition())liveMap.panTo(liveMarker.getPosition());};
-$("trkStart").onclick=function(){if(selKind()==="gps")startGpsActivity();else startRecordedExercise();};
+$("trkStart").onclick=function(){if(selKind()==="gps")ensureLocation(function(ok){if(ok)startGpsActivity();});else startRecordedExercise();};
 $("trkPause").onclick=togglePauseGps;
 $("trkFinish").onclick=openSaveGps;
-$("trkDiscard").onclick=discardGps;
+$("trkDiscard").onclick=function(){
+  askDialog({title:"Discard this activity?",text:"Your recorded distance, time and route will be deleted and can't be brought back.",ok:"Discard",danger:true,cancel:"Keep it",onOk:discardGps});
+};
 $("trkResumeFromSave").onclick=function(){$("trkSaveBox").hidden=true;togglePauseGps();};
 $("trkConfirmSave").onclick=confirmSaveGps;
 $("gpsBarOpen").onclick=$("gpsBarMap").onclick=function(){goTab("track");};
 $("rmClose").onclick=closeRouteModal;
-$("rmGpx").onclick=function(){downloadGPX(activeDetailAct);};
 $("rmShare").onclick=function(){if(activeDetailAct)shareActivityImage(activeDetailAct);};
 $("rmDel").onclick=function(){
   var btn=this;if(!activeDetailAct)return;
   if(btn.getAttribute("data-sure")!=="1"){btn.setAttribute("data-sure","1");btn.textContent="Tap again to delete";setTimeout(function(){btn.setAttribute("data-sure","");btn.textContent="Delete route";},3000);return;}
   removeActivity(activeDetailAct.id,closeRouteModal);
 };
+var lastDayStr=todayLocal();
 document.addEventListener("visibilitychange",function(){
+  if(!document.hidden&&me&&todayLocal()!==lastDayStr){lastDayStr=todayLocal();state.week=currentPlanWeek();state.day=todayDayIdx();save();refreshView();}
   if(document.hidden&&gpsTrack)saveLiveTrack();
   else if(!document.hidden&&gpsTrack&&gpsTrack.status==="running"){
     startGpsSensors();                                                                 // re-attach the GPS watch and the wake lock
@@ -3254,7 +3348,7 @@ function updateExHint(){
 function recordSlot(name){
   var d0=todayDayIdx(),idx=-1;
   DAYS[d0].ex.forEach(function(e,i){if(idx<0&&e[0]===name)idx=i;});
-  return {w:state.week,d:d0,i:idx>=0?idx:19};            // not in today's plan: saved in a free slot (19)
+  return {w:currentPlanWeek(),d:d0,i:idx>=0?idx:19};            // not in today's plan: saved in a free slot (19)
 }
 function renderExToday(){
   var box=$("exToday"),today=todayLocal();box.innerHTML="";

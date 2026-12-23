@@ -124,4 +124,19 @@ public class MainActivity extends BridgeActivity {
 except Exception as e:
     print("Cookie flush step skipped:", e)
 
+# ---- version: Android only installs an APK "over" the old app if the package name and signing key are the same
+# and the version number is not lower. Use a number that always grows (minutes since 1970) for every build.
+try:
+    import time
+    gradle = os.path.join(ROOT, "android", "app", "build.gradle")
+    g = open(gradle, encoding="utf-8").read()
+    code = int(time.time() // 60)
+    g = re.sub(r"versionCode\s+\d+", "versionCode %d" % code, g)
+    g = re.sub(r'versionName\s+"[^"]*"', 'versionName "%s"' % time.strftime("1.%Y.%m.%d"), g)
+    open(gradle, "w", encoding="utf-8").write(g)
+    app_id = re.search(r'applicationId\s+"([^"]+)"', g)
+    print("Package:", app_id.group(1) if app_id else "?", "| versionCode:", code)
+except Exception as e:
+    print("Version step skipped:", e)
+
 print("Android project patched.")
