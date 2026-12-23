@@ -3166,8 +3166,8 @@ setInterval(function(){if(gpsTrack&&gpsTrack.status==="running")sampleSteps();},
     if(p.display!=="granted")return;
     var list=[],now=new Date();
     for(var i=0;i<30;i++){
-      var at=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i),day=Math.floor(at.getTime()/864e5),r=(Math.imul(day,2654435761)>>>16)%120;
-      at.setHours(6,r,0,0);                       // same "random" minute for a date, however often the app opens
+      var at=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i),day=Math.floor(at.getTime()/864e5),r=(Math.imul(day,2654435761)>>>16)%16;
+      at.setHours(18,30+r,0,0);                   // TEST window 6:30-6:45 pm (normal: setHours(6,r,0,0) with %120)                       // same "random" minute for a date, however often the app opens
       if(at>now)list.push({id:7000+(day%1000),title:"SweatFitLog",body:TEXT[day%TEXT.length],schedule:{at:at,allowWhileIdle:true}});
     }
     return N.getPending().then(function(q){return q.notifications.length?N.cancel(q):null;}).then(function(){return N.schedule({notifications:list});});
