@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta, timezone
 from html import escape
 
 from dotenv import load_dotenv
-from flask import Flask, Response, jsonify, request, send_from_directory, session
+from flask import Flask, Response, jsonify, request, send_from_directory, session, render_template_string
 from pymongo import MongoClient
 from pymongo.errors import DuplicateKeyError
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -194,7 +194,7 @@ def validate_profile(d):
     out["gender"] = g
     dob = str(d.get("dob") or "")
     age = age_from(dob)
-    if age is None or not 14 <= age <= 100:
+    if age is None or not 18 <= age <= 100:
         errs["dob"] = "Enter a valid date of birth."
     out["dob"] = dob
     h = to_num(d.get("height_cm"), 100, 250)
@@ -1397,6 +1397,39 @@ def public_post(token):
     resp.headers["X-Robots-Tag"] = "noindex"
     resp.headers["Cache-Control"] = "no-store"
     return resp
+
+
+# ---------------- public privacy policy (linked from app store listings) ----------------
+def support_email():
+    return os.environ.get("SUPPORT_EMAIL", "").strip()
+
+
+@app.get("/api/support")
+def support_contact():
+    return {"email": support_email()}
+
+
+PRIVACY_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>SweatFitLog Privacy Policy</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:680px;margin:0 auto;padding:20px}h1{font-size:1.5rem}h2{font-size:1.1rem;margin-top:24px}
+@media (prefers-color-scheme:dark){body{background:#111;color:#eee}a{color:#8ab4ff}}</style></head><body>
+<h1>SweatFitLog Privacy Policy</h1>
+<p>Last updated: 23 December 2026. This policy covers the SweatFitLog app and website.</p>
+<h2>Who can use it</h2><p>SweatFitLog is for people aged 18 and above. We do not knowingly collect data from anyone younger.</p>
+<h2>What we collect</h2><p>Your name, email, mobile number, date of birth, gender, height, weight, goal weight, goal, diet, activity level and notes. Your workout ticks and workout days, exercise timings, GPS routes you choose to track (with distance and time), posts you create, weight and body measurements, and the date you last opened the app. Step counts and calories are estimates calculated from this data.</p>
+<h2>Why</h2><p>To run your account, record your workouts and show your progress. We do not sell your data or use it for advertising.</p>
+<h2>Location</h2><p>Your location is used only while you record a walk, run or ride. On Android, recording can continue with the screen off and shows a notification while it does.</p>
+<h2>Sharing and third parties</h2><p>Data is stored in the database and hosting services used to run the app. When a map is shown, Google Maps receives your IP address and the area you view. A post is private unless you choose to share it by link. Anyone with that link can see your first name, the title, caption and summary; the first and last 200 m of the route are hidden.</p>
+<h2>Security</h2><p>Passwords are stored as hashes, never as plain text.</p>
+<h2>Retention, download and deletion</h2><p>We keep your data while your account exists. In Profile you can download your data (CSV) or delete your account and its data. You can also email us to ask for access, correction or deletion.</p>
+<h2>Not medical advice</h2><p>SweatFitLog is a general fitness tracker. Talk to a doctor before starting an exercise or weight loss plan.</p>
+<h2>Contact</h2><p>{{ email or "Support email not set yet." }}</p>
+<p><a href="/">Back to SweatFitLog</a></p></body></html>"""
+
+
+@app.get("/privacy")
+def privacy_policy():
+    return render_template_string(PRIVACY_HTML, email=support_email())
 
 
 # ---------------- your data: export and delete ----------------

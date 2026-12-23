@@ -886,7 +886,8 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
       <p><b>Posts and sharing.</b> A post is private (&quot;Only me&quot;) unless you choose &quot;Anyone with the link&quot;. Anyone who has that link can see the post without an account. The shared page shows your first name, the title, caption and a summary, and hides the first and last 200 m of the route. You can turn a link off or delete the post at any time.</p>
       <p><b>Maps and location.</b> GPS tracking uses your phone's location only while you record an activity. When a map is shown, Google Maps loads the map and receives your IP address and the area you view.</p>
       <p><b>Not medical advice.</b> SweatFitLog is a general fitness tracker. Talk to a doctor before starting an exercise or weight loss plan, especially if you have a health condition.</p>
-      <p><b>Contact.</b> [PLACEHOLDER: your support email address]</p>
+      <p><b>Age.</b> SweatFitLog is for people aged 18 and above.</p>
+      <p><b>Contact.</b> <span id="supportMail">See the support email on the app store listing.</span></p>
     </div>
   </div>
 </div>
@@ -1095,7 +1096,7 @@ function profileErrors(v){
   var e={},a=ageFrom(v.dob);
   if(v.name.length<2||v.name.length>60)e.name="Enter your full name (2-60 characters).";
   if(!v.gender)e.gender="Select your gender.";
-  if(a===null||a<14||a>100)e.dob="Enter a valid date of birth.";
+  if(a===null||a<18||a>100)e.dob="Enter a valid date of birth.";
   if(v.height_cm===null||v.height_cm<100||v.height_cm>250)e.height_cm="Height must be 100-250 cm.";
   if(v.weight_kg===null||v.weight_kg<30||v.weight_kg>300)e.weight_kg="Weight must be 30-300 kg.";
   if(v.goal_weight_kg!==null&&(v.goal_weight_kg<30||v.goal_weight_kg>300))e.goal_weight_kg="Goal weight must be 30-300 kg.";
@@ -3112,6 +3113,8 @@ Array.prototype.forEach.call(document.querySelectorAll("#botnav .nb"),function(b
 /* Android app: the hardware Back button does not go through the browser history, so handle it here */
 function nativeApp(){return (CAP&&CAP.Plugins&&CAP.Plugins.App)||null;}
 (function(){var app=nativeApp();if(app&&app.addListener)app.addListener("backButton",function(){handleBack(true,function(){});});})();
+
+fetch("/api/support").then(function(r){return r.json();}).then(function(d){if(d.email)$("supportMail").textContent=d.email;}).catch(function(){});
 
 /* ---------- posts (feed) ---------- */
 var posts={list:[],queue:[]},flushingP=false,pmCtx=null;

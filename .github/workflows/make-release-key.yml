@@ -1,0 +1,25 @@
+name: Create release key (run once)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - name: Generate the release key and encode it as text
+        env:
+          KSPASS: ${{ secrets.RELEASE_PASSWORD }}
+        run: |
+          if [ ${#KSPASS} -lt 12 ]; then echo "::error::Add a RELEASE_PASSWORD secret of at least 12 characters first"; exit 1; fi
+          keytool -genkeypair -storetype PKCS12 -keystore release.keystore -alias sweatfitlog \
+            -storepass:env KSPASS -keypass:env KSPASS -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=SweatFitLog,C=IN"
+          base64 -w0 release.keystore > release-key.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-key
+          path: release-key.txt
+          retention-days: 1

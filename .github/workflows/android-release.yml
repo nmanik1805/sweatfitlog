@@ -1,0 +1,53 @@
+name: Build release APK (app store)
+
+on:
+  workflow_dispatch:        # run it from the Actions tab before each store upload
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      APP_URL: ${{ vars.APP_URL }}       # Settings > Secrets and variables > Actions > Variables
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - name: Prepare Android SDK (preinstalled on the runner)
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          echo "Using $SDKM"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-34" "build-tools;34.0.0"
+      - run: pip install pillow
+      - name: Configure and create the Android project
+        working-directory: android-app
+        run: |
+          node scripts/configure.js
+          npm install --legacy-peer-deps
+          npx cap add android
+          python3 scripts/patch_android.py
+          npx cap sync android
+      - name: Build release APK
+        working-directory: android-app/android
+        run: ./gradlew assembleRelease -x lintVitalRelease --no-daemon
+      - name: Align, sign with the release key and verify
+        env:
+          KS: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          KSPASS: ${{ secrets.RELEASE_PASSWORD }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$KSPASS" ]; then echo "::error::Add RELEASE_KEYSTORE_B64 and RELEASE_PASSWORD secrets"; exit 1; fi
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          mkdir -p dist
+          "$BT/zipalign" -f 4 android-app/android/app/build/outputs/apk/release/app-release-unsigned.apk dist/SweatFitLog.apk
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.keystore" --ks-key-alias sweatfitlog \
+            --ks-pass env:KSPASS --key-pass env:KSPASS dist/SweatFitLog.apk
+          "$BT/apksigner" verify --print-certs dist/SweatFitLog.apk
+          "$BT/aapt" dump badging dist/SweatFitLog.apk | grep -E "^package|sdkVersion|targetSdkVersion"
+          rm -f "$RUNNER_TEMP/release.keystore" dist/*.idsig
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SweatFitLog-release
+          path: dist/SweatFitLog.apk
