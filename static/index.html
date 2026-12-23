@@ -504,6 +504,7 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
                 <div class="big"><b id="tDist">0.00</b><span>Distance (km)</span></div>
                 <div><b id="tPace">--:--</b><span id="tPaceLbl">Pace (min/km)</span></div>
               </div>
+              <div class="hint" id="tSteps" style="text-align:center;margin-top:6px;color:#cfd5de;font-size:.95rem" hidden></div>
               <div class="gmore" id="gMore" hidden>
                 <div class="kv"><span>Calories (kcal)</span><b id="tCal">0</b></div>
                 <div class="kv"><span>Elevation gain</span><b id="tElev">0 m</b></div>
@@ -613,7 +614,7 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
           <div><b id="hEx">-</b><span>Exercises</span></div>
           <div><b id="hTime">-</b><span>Active time</span></div>
         </div>
-        <div class="kv"><span>Steps &amp; walks</span><b id="hSteps">-</b></div>
+        <div class="kv"><span>Steps (walk &amp; run)</span><b id="hSteps">-</b></div>
         <div class="kv"><span>Weight change</span><b id="hWeight">-</b></div>
         <div class="kv"><span>Weekly goal</span><b id="hGoal">-</b></div>
         <div class="kv"><span>Run, ride &amp; walk</span><b id="hGps">-</b></div>
@@ -672,7 +673,7 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
         <div class="dayhead"><h2>Active time</h2><span class="pct" id="atRange"></span></div>
         <div class="stat">
           <div><b id="atTotal">-</b><span>This week</span></div>
-          <div><b id="atWalk">-</b><span>Steps &amp; walks</span></div>
+          <div><b id="atWalk">-</b><span>Steps (walk &amp; run)</span></div>
           <div><b id="atCount">-</b><span>Timed</span></div>
         </div>
         <div id="atBars"></div>
@@ -976,18 +977,17 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
 
 <script>
 var DAYS=[
-{d:"Mon",f:"Lower body + core",ex:[["Bodyweight squats","3 x 15","/static/exercises/mon-bodyweight-squats.webp"],["Reverse lunges","3 x 10 per leg","/static/exercises/mon-reverse-lunges.webp"],["Glute bridges","3 x 15","/static/exercises/mon-glute-bridges.webp"],["Plank","3 x 30-45 sec","/static/exercises/mon-plank.webp"],["Lying leg raises","3 x 12","/static/exercises/mon-lying-leg-raises.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
-{d:"Tue",f:"Cardio + thigh finisher",ex:[["Brisk walk or jog","30 min","/static/exercises/tue-brisk-walk.webp"],["Reverse lunges","2 x 12 per leg","/static/exercises/tue-reverse-lunges.webp"],["Squat pulses","2 x 20","/static/exercises/tue-squat-pulses.webp"],["Side lunges","2 x 10 per side","/static/exercises/tue-side-lunges.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
-{d:"Wed",f:"Upper body",ex:[["Push-ups (knees if needed)","3 x 10-15","/static/exercises/wed-push-ups.webp"],["Pike push-ups","3 x 8-10","/static/exercises/wed-pike-push-ups.webp"],["Table or backpack rows","3 x 12","/static/exercises/wed-table-or-backpack-rows.webp"],["Chair dips","3 x 10-12","/static/exercises/wed-chair-dips.webp"],["Superman hold","3 x 20-30 sec","/static/exercises/wed-superman-hold.webp"],["Dead bug","3 x 10 per side","/static/exercises/wed-dead-bug.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
-{d:"Thu",f:"Active rest",ex:[["Steps","8,000-10,000","/static/exercises/thu-steps.webp"],["Light stretching","10 min","/static/exercises/thu-light-stretching.webp"]]},
-{d:"Fri",f:"Thigh + glute focus",ex:[["Bulgarian split squats","3 x 8-10 per leg","/static/exercises/fri-bulgarian-split-squats.webp"],["Step-ups on a sturdy chair","3 x 10-12 per leg","/static/exercises/fri-step-ups.webp"],["Sumo squats (loaded backpack)","3 x 15","/static/exercises/fri-sumo-squats.webp"],["Single-leg glute bridges","3 x 10-12 per leg","/static/exercises/fri-single-leg-glute-bridges.webp"],["Wall sit","3 x 30-45 sec","/static/exercises/fri-wall-sit.webp"],["Standing calf raises","3 x 20","/static/exercises/fri-standing-calf-raises.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
-{d:"Sat",f:"Leg-focused HIIT",ex:[["Jumping jacks","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-jumping-jacks.webp"],["Squat jumps","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-squat-jumps.webp"],["High knees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-high-knees.webp"],["Mountain climbers","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-mountain-climbers.webp"],["Skater hops","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-skater-hops.webp"],["Step-back burpees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-step-back-burpees.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp"]]},
+{d:"Mon",f:"Lower body + core",ex:[["Bodyweight squats","3 x 15","/static/exercises/mon-bodyweight-squats.webp"],["Reverse lunges","3 x 10 per leg","/static/exercises/mon-reverse-lunges.webp"],["Glute bridges","3 x 15","/static/exercises/mon-glute-bridges.webp"],["Plank","3 x 30-45 sec","/static/exercises/mon-plank.webp"],["Lying leg raises","3 x 12","/static/exercises/mon-lying-leg-raises.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp","off"]]},
+{d:"Tue",f:"Cardio + thigh finisher",ex:[["Brisk walk or jog","30 min","/static/exercises/tue-brisk-walk.webp"],["Reverse lunges","2 x 12 per leg","/static/exercises/tue-reverse-lunges.webp"],["Squat pulses","2 x 20","/static/exercises/tue-squat-pulses.webp"],["Side lunges","2 x 10 per side","/static/exercises/tue-side-lunges.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp","off"]]},
+{d:"Wed",f:"Upper body",ex:[["Push-ups (knees if needed)","3 x 10-15","/static/exercises/wed-push-ups.webp"],["Pike push-ups","3 x 8-10","/static/exercises/wed-pike-push-ups.webp"],["Table or backpack rows","3 x 12","/static/exercises/wed-table-or-backpack-rows.webp"],["Chair dips","3 x 10-12","/static/exercises/wed-chair-dips.webp"],["Superman hold","3 x 20-30 sec","/static/exercises/wed-superman-hold.webp"],["Dead bug","3 x 10 per side","/static/exercises/wed-dead-bug.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp","off"]]},
+{d:"Thu",f:"Active rest",ex:[["Steps","8,000-10,000","/static/exercises/thu-steps.webp","off"],["Light stretching","10 min","/static/exercises/thu-light-stretching.webp"]]},
+{d:"Fri",f:"Thigh + glute focus",ex:[["Bulgarian split squats","3 x 8-10 per leg","/static/exercises/fri-bulgarian-split-squats.webp"],["Step-ups on a sturdy chair","3 x 10-12 per leg","/static/exercises/fri-step-ups.webp"],["Sumo squats (loaded backpack)","3 x 15","/static/exercises/fri-sumo-squats.webp"],["Single-leg glute bridges","3 x 10-12 per leg","/static/exercises/fri-single-leg-glute-bridges.webp"],["Wall sit","3 x 30-45 sec","/static/exercises/fri-wall-sit.webp"],["Standing calf raises","3 x 20","/static/exercises/fri-standing-calf-raises.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp","off"]]},
+{d:"Sat",f:"Leg-focused HIIT",ex:[["Jumping jacks","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-jumping-jacks.webp"],["Squat jumps","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-squat-jumps.webp"],["High knees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-high-knees.webp"],["Mountain climbers","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-mountain-climbers.webp"],["Skater hops","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-skater-hops.webp"],["Step-back burpees","40 sec work / 20 sec rest, 3 rounds","/static/exercises/sat-step-back-burpees.webp"],["Steps","8,000-10,000","/static/exercises/thu-steps.webp","off"]]},
 {d:"Sun",f:"Rest",ex:[["Easy walk with the family","Any pace",""]]}
 ];
-var ORDER=DAYS.map(function(day){
-  var idx=day.ex.map(function(x,i){return i;});
-  idx.sort(function(a,b){return ((day.ex[a][0]==="Steps")?0:1)-((day.ex[b][0]==="Steps")?0:1)||a-b;});
-  return idx;
+function isActive(d,i){return DAYS[d].ex[i][3]!=="off";}
+var ORDER=DAYS.map(function(day,d){
+  return day.ex.map(function(x,i){return i;}).filter(function(i){return isActive(d,i);});
 });
 var PAGE=12, MAXWEEK=520, LASTKEY="sfl.last";      // no 12-week limit: the weekly plan repeats; weeks are shown 12 at a time
 var me=null, loggedIn=false, flushing=false, section="work", stats=null, mSel="waist", statsTimer=null;
@@ -1352,6 +1352,7 @@ function hideConfirm(){$("confirm").hidden=true;}
 $("cfStay").onclick=function(){hideConfirm();if(history.state&&history.state.o==="root")pushNav("home");};
 $("cfClose").onclick=function(){
   hideConfirm();
+  var app=nativeApp();if(app){app.exitApp();return;}      // Android app
   try{window.close();}catch(e){}
   // Android does not always let a web app close itself; if we are still here, Back closes it right away
   setTimeout(function(){toast("Press the Back button to close the app.");},600);
@@ -1408,7 +1409,7 @@ function lockReason(w,d){
   return d<todayDayIdx()?"Previous day: locked. Only today's exercises can be ticked.":"Upcoming day: it unlocks on "+fmtDate(addDays(weekStartIso(w),d))+".";
 }
 function weekPageStart(w){return Math.floor((w-1)/PAGE)*PAGE+1;}
-function dayCount(w,d){var n=0,t=DAYS[d].ex.length;for(var i=0;i<t;i++)if(state.done[k(w,d,i)])n++;return [n,t];}
+function dayCount(w,d){var n=0;ORDER[d].forEach(function(i){if(state.done[k(w,d,i)])n++;});return [n,ORDER[d].length];}
 function weekCount(w){var n=0,t=0;for(var d=0;d<7;d++){var c=dayCount(w,d);n+=c[0];t+=c[1];}return [n,t];}
 function setDone(w,d,i,v,dt){
   if(v)state.done[k(w,d,i)]=true;else delete state.done[k(w,d,i)];
@@ -1445,9 +1446,11 @@ function render(){
   if(locked){var lm=document.createElement("div");lm.className="lockmsg";lm.textContent="\uD83D\uDD12 "+lockReason(w,d);box.appendChild(lm);}
   var q=document.createElement("div");q.className="quick";
   if(!locked&&c[0]<c[1]){var b1=document.createElement("button");b1.className="chip";b1.textContent="Mark all done";b1.onclick=function(){markDay(w,d,true);};q.appendChild(b1);}
-  if(!locked&&w>1){var gain=0;day.ex.forEach(function(e,i){if(state.done[k(w-1,d,i)]&&!state.done[k(w,d,i)])gain++;});
+  if(!locked&&w>1){var gain=0;ORDER[d].forEach(function(i){if(state.done[k(w-1,d,i)]&&!state.done[k(w,d,i)])gain++;});
     if(gain){var b2=document.createElement("button");b2.className="chip";b2.textContent="Same as last week";b2.onclick=function(){copyLast(w,d);};q.appendChild(b2);}}
   if(q.children.length)box.appendChild(q);
+  var ws=walkSummary(addDays(weekStartIso(w),d));
+  if(ws){var wl=document.createElement("div");wl.className="msg";wl.textContent=ws;box.appendChild(wl);}
   ORDER[d].forEach(function(i){
     var e=day.ex[i];
     var on=!!state.done[k(w,d,i)],b=document.createElement("div");
@@ -1507,7 +1510,9 @@ $("mclose").onclick=closeHow;
 document.addEventListener("keydown",function(ev){if(ev.key==="Escape"){hideConfirm();closeHow();closeRouteModal();closePrivacy();closeRunFull();closePostComposer();toggleMenu(false);}});
 window.addEventListener("popstate",function(){
   var atRoot=!!(history.state&&history.state.o==="root");
-  function rearm(){if(atRoot)pushNav("home");}
+  handleBack(atRoot,function(){if(atRoot)pushNav("home");});
+});
+function handleBack(atRoot,rearm){
   if(dlgCb){var dcb=dlgCb;dlgCb=null;$("dlg").hidden=true;if(dcb.no)setTimeout(dcb.no,0);rearm();return;}
   if(!$("confirm").hidden){hideConfirm();rearm();return;}
   if(!$("onboard").hidden){rearm();return;}                                  // the welcome steps ignore Back
@@ -1524,7 +1529,7 @@ window.addEventListener("popstate",function(){
   if(!$("profileView").hidden){leaveProfile();rearm();return;}               // You -> Home
   if(section!=="home"&&!$("appView").hidden){showSection("home");rearm();return;}   // Plan / Record / Progress -> Home
   if(atRoot)askClose();                                                      // Home: ask "Close the application?"
-});
+}
 window.addEventListener("online",function(){flush().then(pull).then(loadStats);if(section==="track"&&!liveMap)initLiveMap();});
 window.addEventListener("offline",setStatus);
 
@@ -1562,15 +1567,43 @@ function renderStrip(){
   el.textContent="This week: "+w.active_days+" of "+w.goal+" workout days"+(stats.streak_weeks?" \u00B7 "+stats.streak_weeks+"-week streak":"")+(w.met?" \u00B7 goal reached":"");
 }
 
+/* ---------- walk / run: step estimate and plan sync ---------- */
+function isFoot(t){return t==="walking"||t==="running";}
+function stepCount(type,distM){          // estimated from GPS distance and height, so it also works with the screen off
+  if(!isFoot(type))return 0;
+  var h=((me&&me.height_cm)||170)/100;
+  return Math.round((distM||0)/(h*(type==="running"?0.6:0.415)));
+}
+function stepText(type,distM){return "\u2248 "+stepCount(type,distM).toLocaleString()+" steps";}
+function footActs(date){return acts.list.filter(function(a){return a.date===date&&isFoot(a.type)&&(a.seconds||0)>=60;});}
+function syncPlanWalk(date){             // tick the plan's walk items when a walk/run exists for that day, un-tick when the last one is deleted
+  var w=Math.floor((dayNum(date)-planStartMonday())/7)+1,d=(dayNum(date)+3)%7,has=footActs(date).length>0,changed=false;
+  if(w<1||w>MAXWEEK)return;
+  ORDER[d].forEach(function(i){
+    if(!/walk|jog/i.test(DAYS[d].ex[i][0]))return;
+    var key=k(w,d,i),timed=sess.list.some(function(x){return x.week===w&&x.day===d&&x.idx===i;});
+    if(has&&!state.done[key]){setDone(w,d,i,true,date);changed=true;}
+    else if(!has&&state.done[key]&&!timed){setDone(w,d,i,false,date);changed=true;}
+  });
+  if(changed){save();setStatus();flush().then(scheduleStats);}
+}
+function walkSummary(date){              // one line on the plan day with everything walked and run that day
+  var list=acts.list.filter(function(a){return a.date===date&&isFoot(a.type);});
+  if(!list.length)return "";
+  var steps=0,m=0,secs=0;
+  list.forEach(function(a){steps+=stepCount(a.type,a.distance_m);m+=a.distance_m||0;secs+=a.seconds||0;});
+  return "\uD83D\uDC5F Walk & run: \u2248 "+steps.toLocaleString()+" steps \u00B7 "+(m/1000).toFixed(2)+" km \u00B7 "+fmtDur(secs);
+}
+
 /* ---------- quick log ---------- */
 function markDay(w,d,val){
   if(!dayEditable(w,d)){toast(lockReason(w,d));return;}
-  DAYS[d].ex.forEach(function(e,i){if(!!state.done[k(w,d,i)]!==val)setDone(w,d,i,val);});
+  ORDER[d].forEach(function(i){if(!!state.done[k(w,d,i)]!==val)setDone(w,d,i,val);});
   save();render();setStatus();flush().then(scheduleStats);
 }
 function copyLast(w,d){
   if(!dayEditable(w,d)){toast(lockReason(w,d));return;}
-  DAYS[d].ex.forEach(function(e,i){if(state.done[k(w-1,d,i)]&&!state.done[k(w,d,i)])setDone(w,d,i,true);});
+  ORDER[d].forEach(function(i){if(state.done[k(w-1,d,i)]&&!state.done[k(w,d,i)])setDone(w,d,i,true);});
   save();render();setStatus();flush().then(scheduleStats);
 }
 
@@ -2222,6 +2255,12 @@ function stopExercise(){
   updateRunUI();refreshView();setStatus();
 }
 function cancelExercise(){if(!run)return;run=null;saveRun();updateRunUI();refreshView();toast("Timer discarded.");}
+function confirmDiscardExercise(){
+  if(!run)return;
+  var started=run.startMs;
+  askDialog({title:"Discard this timing?",text:"The time recorded for "+run.name+" will not be saved.",ok:"Discard",danger:true,cancel:"Keep it",
+    onOk:function(){if(run&&run.startMs===started)cancelExercise();}});
+}
 function updateRunUI(){try{updateRunUI0();}finally{if(typeof updateTrackControls==="function")updateTrackControls();}}
 function updateRunUI0(){
   var bar=$("runBar");
@@ -2250,7 +2289,7 @@ function closeRunFull(){if(!backNav("runfull"))hideRunFull();}
 $("runOpen").onclick=openRunFull;
 $("rfMin").onclick=closeRunFull;
 $("rfStop").onclick=function(){stopExercise();};
-$("rfCancel").onclick=cancelExercise;
+$("rfCancel").onclick=confirmDiscardExercise;
 function tickRun(){
   if(!run)return;
   var el=runSecs(run),paused=run.status==="paused";
@@ -2304,24 +2343,23 @@ function deleteSession(id){
 function renderActive(){
   var ws=addDays(todayLocal(),-((new Date().getDay()+6)%7)),we=addDays(ws,6);
   $("atRange").textContent=fmtDate(ws)+" - "+fmtDate(we);
-  var per=[0,0,0,0,0,0,0],total=0,walk=0,n=0;
+  var per=[0,0,0,0,0,0,0],total=0,steps=0,n=0;
   sess.list.forEach(function(s){
     if(s.date<ws||s.date>we)return;
     var di=Math.round((Date.parse(s.date+"T00:00:00Z")-Date.parse(ws+"T00:00:00Z"))/86400000);
     if(di<0||di>6)return;
     per[di]+=s.seconds;total+=s.seconds;n++;
-    if(/walk|step/i.test(s.name))walk+=s.seconds;
   });
   acts.list.forEach(function(a){                       // run, ride and walk recorded with GPS count as active time too
     if(a.date<ws||a.date>we)return;
     var di=Math.round((Date.parse(a.date+"T00:00:00Z")-Date.parse(ws+"T00:00:00Z"))/86400000);
     if(di<0||di>6)return;
     per[di]+=a.seconds||0;total+=a.seconds||0;n++;
-    if(a.type==="walking")walk+=a.seconds||0;
+    steps+=stepCount(a.type,a.distance_m);
   });
   $("atTotal").textContent=total?fmtDur(total):"-";
   $("twTime").textContent=total?fmtDur(total):"-";
-  $("atWalk").textContent=walk?fmtDur(walk):"-";
+  $("atWalk").textContent=steps?"\u2248 "+steps.toLocaleString():"-";
   $("atCount").textContent=n;
   var max=Math.max.apply(null,per)||1,bars=$("atBars");bars.innerHTML="";
   DAYS.forEach(function(day,di){
@@ -2376,11 +2414,11 @@ function renderHistory(){
     var credit=gs.filter(function(a){return (a.seconds||0)>=60;}).length,exN=Math.max(0,n-credit);
     if(n>0)days++;
     ex+=exN;
-    ss.forEach(function(s){time+=s.seconds;if(/walk|step/i.test(s.name))steps+=s.seconds;});
+    ss.forEach(function(s){time+=s.seconds;});
     gs.forEach(function(a){
       var t=gKm[a.type]!==undefined?a.type:"walking";
       time+=a.seconds||0;gKm[t]+=(a.distance_m||0)/1000;gSec[t]+=a.seconds||0;gN[t]++;pd[t]+=(a.distance_m||0)/1000;
-      if(t==="walking")steps+=a.seconds||0;
+      steps+=stepCount(a.type,a.distance_m);
     });
     perDay.push(pd);
     var row=el("div","hrow"+(n>0?" on":"")),head=el("div","hhead");
@@ -2392,13 +2430,13 @@ function renderHistory(){
     gs.forEach(function(a){
       var cfg=ACT_CFG[a.type]||ACT_CFG.walking,km=(a.distance_m||0)/1000;
       var metric=cfg.unit==="speed"?(a.avg_speed_kmh||0).toFixed(1)+" km/h":fmtPace(a.avg_pace_sec_km)+" /km";
-      row.appendChild(el("div","hline",cfg.noun+" \u00B7 "+km.toFixed(2)+" km \u00B7 "+fmtDur(a.seconds||0)+" \u00B7 "+metric));
+      row.appendChild(el("div","hline",cfg.noun+" \u00B7 "+km.toFixed(2)+" km \u00B7 "+fmtDur(a.seconds||0)+" \u00B7 "+metric+(isFoot(a.type)?" \u00B7 "+stepText(a.type,a.distance_m):"")));
     });
     box.appendChild(row);
   }
   var goal=me.weekly_goal||4,totalKm=gKm.running+gKm.cycling+gKm.walking;
   $("hDays").textContent=days;$("hEx").textContent=ex;
-  $("hTime").textContent=time?fmtDur(time):"-";$("hSteps").textContent=steps?fmtDur(steps):"-";
+  $("hTime").textContent=time?fmtDur(time):"-";$("hSteps").textContent=steps?"\u2248 "+steps.toLocaleString():"-";
   $("hGps").textContent=totalKm?r1(totalKm).toFixed(1)+" km":"-";
   $("hGoal").textContent=days>=goal?"Reached ("+days+" of "+goal+" days)":days+" of "+goal+" days";
   var wc=weekWeightChange(ws,we);
@@ -2462,7 +2500,7 @@ function initFeatures(){
   $("rtStop").onclick=stopRest;
   $("theme").value=loadTheme();
   $("runStop").onclick=function(){stopExercise();};
-  $("runCancel").onclick=cancelExercise;
+  $("runCancel").onclick=confirmDiscardExercise;
   setInterval(tickRun,1000);
 }
 
@@ -2762,6 +2800,7 @@ function updateLiveMetrics(){
     $("tSubLbl").textContent="Avg speed";$("tSubVal").textContent=kmh.toFixed(1)+" km/h";
   }
   $("tCal").textContent=cal;
+  $("tSteps").hidden=!isFoot(type);$("tSteps").textContent=stepText(type,distM);
   $("tElev").textContent=Math.round(gpsTrack?gpsTrack.elev_m:0)+" m";
   $("trkStatus").textContent=!gpsTrack?(run?"Timing":"Ready"):(gpsTrack.status==="running"?"Tracking "+cfg.label:"Paused");
   if(gpsTrack&&gpsTrack.status==="running"&&Date.now()-(gpsTrack.savedAt||0)>10000)saveLiveTrack();   // keep the recording safe if the app is closed
@@ -2805,7 +2844,7 @@ function updateGpsBar(){
   if(gpsVis){
     bar.className="runbar gpsbar"+(runVis?" lifted":"");
     $("gpsBarTitle").textContent=ACT_CFG[gpsTrack.type].label+(gpsTrack.status==="paused"?" (Paused)":" \u00B7 Live GPS");
-    $("gpsBarStats").textContent=fmtStopwatch(getElapsedSec(gpsTrack))+" \u00B7 "+(gpsTrack.distance_m/1000).toFixed(2)+" km";
+    $("gpsBarStats").textContent=fmtStopwatch(getElapsedSec(gpsTrack))+" \u00B7 "+(gpsTrack.distance_m/1000).toFixed(2)+" km"+(isFoot(gpsTrack.type)?" \u00B7 "+stepText(gpsTrack.type,gpsTrack.distance_m):"");
   }
   document.body.classList.toggle("bar-r",runVis);document.body.classList.toggle("bar-g",gpsVis);
 }
@@ -2834,7 +2873,7 @@ function openSaveGps(){
   if(gpsTrack.status==="running")togglePauseGps();
   var sec=getElapsedSec(gpsTrack);
   if(sec<5){toast("Activity is under 5 seconds — keep going or tap Discard.");return;}
-  $("trkSummary").textContent=ACT_ICON[gpsTrack.type]+" "+ACT_CFG[gpsTrack.type].label+" \u00B7 "+(gpsTrack.distance_m/1000).toFixed(2)+" km \u00B7 "+fmtDur(sec)+" \u00B7 "+Math.round(gpsTrack.elev_m)+" m elevation gain \u00B7 "+calcCalories(gpsTrack.type,sec,gpsTrack.distance_m)+" kcal";
+  $("trkSummary").textContent=ACT_ICON[gpsTrack.type]+" "+ACT_CFG[gpsTrack.type].label+" \u00B7 "+(gpsTrack.distance_m/1000).toFixed(2)+" km \u00B7 "+fmtDur(sec)+" \u00B7 "+Math.round(gpsTrack.elev_m)+" m elevation gain \u00B7 "+calcCalories(gpsTrack.type,sec,gpsTrack.distance_m)+" kcal"+(isFoot(gpsTrack.type)?" \u00B7 "+stepText(gpsTrack.type,gpsTrack.distance_m):"");
   $("trkTitle").value=partOfDay(gpsTrack.startIso)+" "+ACT_CFG[gpsTrack.type].noun;
   $("trkNotes").value="";
   $("trkSaveBox").hidden=false;updateTrackControls();
@@ -2855,8 +2894,9 @@ function confirmSaveGps(){
   acts.list.unshift(summary);acts.queue.push(full);saveActs();
   if($("trkPost").checked){posts.queue.push({id:newId(),kind:"activity",ref:summary.id,visibility:$("trkVis").value,title:summary.title,caption:summary.notes});savePosts();}
   gpsTrack=null;saveLiveTrack();stopGpsWatch();$("trkSaveBox").hidden=true;
+  if(isFoot(summary.type)&&sec>=60)syncPlanWalk(summary.date);
   syncLiveMapPath();updateTrackControls();renderTrackHistory();renderDashGps();
-  toast(ACT_ICON[summary.type]+" "+summary.title+" \u00B7 "+(dist/1000).toFixed(2)+" km \u00B7 "+Math.round(summary.elevation_gain_m)+" m elev \u00B7 "+summary.calories+" kcal");
+  toast(ACT_ICON[summary.type]+" "+summary.title+" \u00B7 "+(dist/1000).toFixed(2)+" km \u00B7 "+Math.round(summary.elevation_gain_m)+" m elev \u00B7 "+summary.calories+" kcal"+(isFoot(summary.type)?" \u00B7 "+stepText(summary.type,dist):""));
   flush().then(function(){scheduleStats();refreshView();});
   goTab("home");
 }
@@ -2952,6 +2992,7 @@ function drawDetailRoute(act){
   $("rmCal").textContent=(act.calories||0)+" kcal";
   $("rmElev").textContent=Math.round(act.elevation_gain_m||0)+" m";
   if(act.location){var lc=document.createElement("div");lc.className="locline";lc.innerHTML=PIN_SVG+"<span></span>";lc.querySelector("span").textContent=act.location;$("rmHeader").appendChild(lc);}
+  if(isFoot(act.type)){var sl=document.createElement("div");sl.className="hint";sl.textContent=stepText(act.type,act.distance_m);$("rmHeader").appendChild(sl);}
   $("rmNotesRow").hidden=!act.notes;$("rmNotes").textContent=act.notes||"";
   var splits=computeSplits(act.points||[]);
   $("rmSplitsWrap").hidden=!splits.length;
@@ -3063,6 +3104,10 @@ function goTab(name){
   showSection(name);navPush();
 }
 Array.prototype.forEach.call(document.querySelectorAll("#botnav .nb"),function(b){b.onclick=function(){goTab(b.getAttribute("data-tab"));};});
+
+/* Android app: the hardware Back button does not go through the browser history, so handle it here */
+function nativeApp(){return (CAP&&CAP.Plugins&&CAP.Plugins.App)||null;}
+(function(){var app=nativeApp();if(app&&app.addListener)app.addListener("backButton",function(){handleBack(true,function(){});});})();
 
 /* ---------- posts (feed) ---------- */
 var posts={list:[],queue:[]},flushingP=false,pmCtx=null;
@@ -3181,8 +3226,9 @@ $("pmDelete").onclick=function(){
     posts.list=posts.list.filter(function(x){return x.id!==post.id;});savePosts();
     if(post.kind==="session"){dropSessionLocal(post.ref,res);}                      // the timed exercise is deleted too, and the plan is un-ticked if it was the only one that day
     else if(post.kind==="activity"){
+      var gone=acts.list.filter(function(x){return x.id===post.ref;})[0];
       acts.list=acts.list.filter(function(x){return x.id!==post.ref;});acts.queue=acts.queue.filter(function(x){return x.id!==post.ref;});delete actsCache[post.ref];
-      saveActs();renderTrackHistory();renderDashGps();scheduleStats();
+      saveActs();if(gone&&isFoot(gone.type)&&(gone.seconds||0)>=60)syncPlanWalk(gone.date);renderTrackHistory();renderDashGps();scheduleStats();
     }
     closePostComposer();toast(post.kind==="daily"?"Post deleted":"Post and exercise deleted");refreshView();
   }).catch(function(e){if(e&&e.status===401){sessionExpired();return;}setMsg("pmMsg",e.status?e.message:"You are offline.");});
@@ -3212,9 +3258,10 @@ function addDeleteChip(wrap,fn){
 }
 function removeActivity(id,done){
   api("DELETE","/api/activities/"+id).then(function(){
+    var gone=acts.list.filter(function(x){return x.id===id;})[0];
     acts.list=acts.list.filter(function(x){return x.id!==id;});acts.queue=acts.queue.filter(function(x){return x.id!==id;});delete actsCache[id];
     posts.list=posts.list.filter(function(p){return !(p.kind==="activity"&&p.ref===id);});posts.queue=posts.queue.filter(function(p){return p.ref!==id;});
-    saveActs();savePosts();if(done)done();renderTrackHistory();renderDashGps();refreshView();scheduleStats();toast("Deleted from your account.");
+    saveActs();savePosts();if(gone&&isFoot(gone.type)&&(gone.seconds||0)>=60)syncPlanWalk(gone.date);if(done)done();renderTrackHistory();renderDashGps();refreshView();scheduleStats();toast("Deleted from your account.");
   }).catch(function(e){if(e&&e.status===401){sessionExpired();return;}toast(e.status?e.message:"Connect to the internet to delete.");});
 }
 function removeDailyPost(p){
@@ -3240,6 +3287,7 @@ function actCard(it){
   st.appendChild(cfg.unit==="speed"?statCell((a.avg_speed_kmh||0).toFixed(1)+" km/h","Avg speed"):statCell(fmtPace(a.avg_pace_sec_km)+" /km","Pace"));
   st.appendChild(statCell(fmtDur(a.seconds||0),"Time"));
   c.appendChild(st);
+  if(isFoot(a.type))c.appendChild(el("div","acap","\uD83D\uDC5F "+stepText(a.type,a.distance_m)));
   var act=el("div","aact");
   var shb=el("button","chip","Share");shb.type="button";shb.onclick=function(){shareActivityImage(a);};act.appendChild(shb);
   if(p)postActions(p,act,true);
@@ -3321,7 +3369,7 @@ $("rmPost").onclick=function(){
 /* ---------- record: one dropdown for every activity ---------- */
 function allExercises(){
   var seen={},out=[];
-  DAYS.forEach(function(day){day.ex.forEach(function(e){if(!seen[e[0]]){seen[e[0]]=1;out.push(e);}});});
+  DAYS.forEach(function(day){day.ex.forEach(function(e){if(e[3]!=="off"&&!seen[e[0]]){seen[e[0]]=1;out.push(e);}});});
   out.sort(function(a,b){return a[0]<b[0]?-1:1;});
   return out;
 }
@@ -3375,7 +3423,7 @@ function startRecordedExercise(){
   $("exHow").onclick=function(){var e=exEntry(selExName());if(e&&e[2])openHow(e);};
   $("exStop").onclick=function(){stopExercise();};
   $("exPause").onclick=togglePauseRun;$("rfPause").onclick=togglePauseRun;$("runPause").onclick=togglePauseRun;
-  $("exDiscard").onclick=cancelExercise;
+  $("exDiscard").onclick=confirmDiscardExercise;
   updateExHint();
 })();
 
