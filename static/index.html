@@ -884,7 +884,7 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
       <p><b>Where.</b> In the database used by this app. Passwords are stored as hashes, never as plain text. The app does not collect photos.</p>
       <p><b>Your choices.</b> You can download your data (CSV) or delete your account and all of its data at any time in Profile.</p>
       <p><b>Posts and sharing.</b> A post is private (&quot;Only me&quot;) unless you choose &quot;Anyone with the link&quot;. Anyone who has that link can see the post without an account. The shared page shows your first name, the title, caption and a summary, and hides the first and last 200 m of the route. You can turn a link off or delete the post at any time.</p>
-      <p><b>Maps and location.</b> GPS tracking uses your phone's location only while you record an activity. When a map is shown, Google Maps loads the map and receives your IP address and the area you view.</p>
+      <p><b>Maps and location.</b> GPS tracking uses your phone's location only while you record an activity. When a map is shown, it is loaded from OpenFreeMap, which receives your IP address and the area you view. Location names come from OpenStreetMap (Nominatim), which receives the coordinates.</p>
       <p><b>Not medical advice.</b> SweatFitLog is a general fitness tracker. Talk to a doctor before starting an exercise or weight loss plan, especially if you have a health condition.</p>
       <p><b>Age.</b> SweatFitLog is for people aged 18 and above.</p>
       <p><b>Contact.</b> &#9993;&#65039; <a href="mailto:nmanik1805@gmail.com">nmanik1805@gmail.com</a></p>
@@ -2510,26 +2510,17 @@ function initFeatures(){
   setInterval(tickRun,1000);
 }
 
-/* ---------- Google Maps GPS Tracker & Route History ---------- */
+/* ---------- Map GPS Tracker & Route History ---------- */
 var ACT_CFG={
   walking:{label:"Walking",noun:"Walk",color:"#2e9e5b",maxMs:6.5,baseMet:3.8,unit:"pace"},
   running:{label:"Running",noun:"Run",color:"#f97316",maxMs:12.5,baseMet:9.2,unit:"pace"},
   cycling:{label:"Cycling",noun:"Ride",color:"#0fb5d6",maxMs:26.0,baseMet:7.5,unit:"speed"}
 };
-var DARK_MAP_STYLE=[
-  {elementType:"geometry",stylers:[{color:"#18202a"}]},
-  {elementType:"labels.text.stroke",stylers:[{color:"#18202a"}]},
-  {elementType:"labels.text.fill",stylers:[{color:"#97a3b3"}]},
-  {featureType:"road",elementType:"geometry",stylers:[{color:"#283240"}]},
-  {featureType:"road.highway",elementType:"geometry",stylers:[{color:"#34455c"}]},
-  {featureType:"water",elementType:"geometry",stylers:[{color:"#0f1722"}]},
-  {featureType:"poi.park",elementType:"geometry",stylers:[{color:"#182c24"}]}
-];
-var mapsApiKey="",mapsPromise=null,mapsFailed=false;
-var liveMap=null,livePoly=null,liveMarker=null,liveAccCircle=null,liveStartMarker=null,liveFollow=true,mapTypeIdx=0;
-var MAP_TYPES=[["roadmap","Map"],["hybrid","Satellite"],["terrain","Terrain"]];
+var mapsPromise=null;
+var liveMap=null,liveMarker=null,liveStartMarker=null,liveFollow=true,mapTypeIdx=0;
+var MAP_TYPES=[["liberty","Map"],["bright","Bright"],["positron","Light"]];
 var IS_TOUCH=(window.matchMedia&&matchMedia("(pointer:coarse)").matches)||("ontouchstart" in window);   // phones pinch to zoom: no +/- buttons there
-var detailMap=null,detailPoly=null,detailMarkers=[],activeDetailAct=null;
+var detailRoute=null,detailMap=null,detailMarkers=[],activeDetailAct=null;
 var acts={list:[],queue:[]},actsCache={},flushingA=false,actFilter="all";
 var gpsTrack=null,gpsWatchId=null,gpsTickTimer=null,wakeLockObj=null,selAct="walking";
 var ACT_ICON={walking:"\uD83D\uDEB6",running:"\uD83C\uDFC3",cycling:"\uD83D\uDEB4"};
@@ -2615,22 +2606,17 @@ function routeSVG(pts,color,w,h){
   return '<svg viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'"><path d="'+d+'" fill="none" stroke="'+(color||"#3fb950")+'" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 }
 
-function ensureGoogleMaps(){
-  if(window.google&&window.google.maps)return Promise.resolve(true);
-  if(mapsFailed||!navigator.onLine)return Promise.resolve(false);
+function loadAsset(tag,attrs){
+  return new Promise(function(ok,no){var el=document.createElement(tag);for(var a in attrs)el[a]=attrs[a];el.onload=ok;el.onerror=function(){el.remove();no();};document.head.appendChild(el);});
+}
+function ensureMapLib(){                  // MapLibre is served from our own site; only map data comes from OpenFreeMap
+  if(!navigator.onLine)return Promise.resolve(false);
+  if(window.maplibregl)return Promise.resolve(true);
   if(mapsPromise)return mapsPromise;
-  mapsPromise=api("GET","/api/config").then(function(cfg){
-    mapsApiKey=(cfg&&cfg.google_maps_api_key)||"";
-    if(!mapsApiKey){mapsPromise=null;return false;}
-    return new Promise(function(resolve){
-      window.gm_authFailure=function(){mapsFailed=true;showMapFallback("trackMapFallback","Google Maps API key rejected. Check billing & HTTP referrer restrictions in Google Cloud Console.",gpsTrack?gpsTrack.points:[]);resolve(false);};
-      window.__gmapsReady=function(){resolve(true);};
-      var sc=document.createElement("script");
-      sc.src="https://maps.googleapis.com/maps/api/js?key="+encodeURIComponent(mapsApiKey)+"&v=weekly&callback=__gmapsReady";
-      sc.async=true;sc.onerror=function(){mapsPromise=null;resolve(false);};
-      document.head.appendChild(sc);
-    });
-  }).catch(function(){mapsPromise=null;return false;});
+  mapsPromise=Promise.all([
+    loadAsset("link",{rel:"stylesheet",href:"/static/vendor/maplibre-gl.css"}),
+    loadAsset("script",{src:"/static/vendor/maplibre-gl-csp.js"})
+  ]).then(function(){maplibregl.setWorkerUrl("/static/vendor/maplibre-gl-csp-worker.js");return true;}).catch(function(){mapsPromise=null;return false;});
   return mapsPromise;
 }
 function showMapFallback(id,msg,pts,color){
@@ -2639,63 +2625,97 @@ function showMapFallback(id,msg,pts,color){
   el.innerHTML=(pts&&pts.length>=2?routeSVG(pts,color||ACT_CFG[selAct].color,240,120):"")+'<div></div>';
   el.querySelector("div").textContent=msg;
 }
+function mapStyle(){return "https://tiles.openfreemap.org/styles/"+(mapTypeIdx===0&&isDarkUI()?"dark":MAP_TYPES[mapTypeIdx][0]);}
+function ll(p){return [p[1],p[0]];}       // our points are [lat,lng]; MapLibre wants [lng,lat]
+function newMap(id,center,zoom,onReady){
+  var m=new maplibregl.Map({container:id,style:mapStyle(),center:center,zoom:zoom,maxZoom:19,attributionControl:false,dragRotate:false,pitchWithRotate:false});
+  m.touchZoomRotate.disableRotation();
+  m.addControl(new maplibregl.AttributionControl({compact:true}),"top-left");
+  if(!IS_TOUCH)m.addControl(new maplibregl.NavigationControl({showCompass:false}),"bottom-right");
+  m.on("style.load",onReady);            // our layers must be added again after every style change
+  return m;
+}
+function setShape(m,id,type,coords,paint){
+  if(!m||!m.style||!m.style._loaded)return;
+  var data={type:"Feature",properties:{},geometry:{type:type,coordinates:coords}},src=m.getSource(id);
+  if(src)src.setData(data);
+  else{
+    m.addSource(id,{type:"geojson",data:data});
+    m.addLayer({id:id,type:type==="Polygon"?"fill":"line",source:id,paint:paint,layout:type==="Polygon"?{}:{"line-join":"round","line-cap":"round"}});
+  }
+  for(var k in paint)m.setPaintProperty(id,k,paint[k]);
+}
+function mapDot(text,color,size){
+  var d=document.createElement("div");d.textContent=text;
+  d.style.cssText="width:"+size+"px;height:"+size+"px;border-radius:50%;border:2px solid #fff;box-sizing:border-box;box-shadow:0 1px 4px rgba(0,0,0,.4);color:#fff;font:700 10px system-ui;display:flex;align-items:center;justify-content:center;background:"+color;
+  return d;
+}
 function updateMapTheme(){
-  var st=isDarkUI()?DARK_MAP_STYLE:[];
-  if(liveMap)liveMap.setOptions({styles:st});
-  if(detailMap)detailMap.setOptions({styles:st});
+  if(liveMap)liveMap.setStyle(mapStyle(),{diff:false});
+  if(detailMap)detailMap.setStyle(mapStyle(),{diff:false});
+}
+var mapZoomed=false,liveFix=null,liveShown=false;
+function drawAccuracy(){                  // circle showing how sure the phone is of the position
+  if(!liveFix)return;
+  var ring=[],r=Math.min(liveFix.acc,500),dLat=r/111320,dLng=dLat/Math.max(.01,Math.cos(liveFix.lat*Math.PI/180));
+  for(var i=0;i<=48;i++){var a=i/48*2*Math.PI;ring.push([liveFix.lng+dLng*Math.cos(a),liveFix.lat+dLat*Math.sin(a)]);}
+  setShape(liveMap,"accuracy","Polygon",[ring],{"fill-color":"#0fb5d6","fill-opacity":.12});
+}
+function showPosition(lat,lng,acc){
+  liveFix={lat:lat,lng:lng,acc:acc||15};
+  if(!liveMap)return;
+  liveMarker.setLngLat([lng,lat]);
+  if(!liveShown){liveMarker.addTo(liveMap);liveShown=true;}
+  drawAccuracy();
+}
+function followTo(lat,lng){
+  if(!liveFollow||!liveMap)return;
+  if(!mapZoomed){liveMap.jumpTo({center:[lng,lat],zoom:17});mapZoomed=true;}
+  else liveMap.easeTo({center:[lng,lat],duration:500});
 }
 function initLiveMap(){
-  return ensureGoogleMaps().then(function(ok){
+  return ensureMapLib().then(function(ok){
     if(!ok){
-      var msg=!navigator.onLine?"Offline — Google Maps tiles load when online. GPS route tracking still works!":"Add GOOGLE_MAPS_API_KEY in .env to display Google Maps. Live GPS tracking & route saving still work.";
-      showMapFallback("trackMapFallback",msg,gpsTrack?gpsTrack.points:[]);
+      showMapFallback("trackMapFallback",navigator.onLine?"The map could not load. GPS route tracking still works.":"Offline: map tiles load when online. GPS route tracking still works.",gpsTrack?gpsTrack.points:[]);
       return false;
     }
     $("trackMapFallback").hidden=true;
     if(!liveMap){
-      liveMap=new google.maps.Map($("trackMap"),{
-        center:{lat:13.0827,lng:80.2707},zoom:17,disableDefaultUI:true,zoomControl:!IS_TOUCH,clickableIcons:false,
-        gestureHandling:"greedy",mapTypeId:MAP_TYPES[mapTypeIdx][0],styles:isDarkUI()?DARK_MAP_STYLE:[]
-      });
-      liveMap.addListener("dragstart",function(){liveFollow=false;$("btnRecenter").classList.remove("on");});
-      livePoly=new google.maps.Polyline({map:liveMap,path:[],strokeColor:ACT_CFG[selAct].color,strokeOpacity:.92,strokeWeight:5});
-      liveMarker=new google.maps.Marker({map:liveMap,icon:{path:google.maps.SymbolPath.CIRCLE,scale:7,fillColor:"#0fb5d6",fillOpacity:1,strokeColor:"#fff",strokeWeight:2.5}});
-      liveAccCircle=new google.maps.Circle({map:liveMap,fillColor:"#0fb5d6",fillOpacity:.12,strokeOpacity:0,radius:0});
-      liveStartMarker=new google.maps.Marker({map:null,label:{text:"S",color:"#fff",fontSize:"11px",fontWeight:"700"},icon:{path:google.maps.SymbolPath.CIRCLE,scale:10,fillColor:"#2e9e5b",fillOpacity:1,strokeColor:"#fff",strokeWeight:2}});
+      liveMarker=new maplibregl.Marker({element:mapDot("","#0fb5d6",18)});liveShown=false;mapZoomed=false;
+      liveStartMarker=new maplibregl.Marker({element:mapDot("S","#2e9e5b",22)});
+      try{liveMap=newMap("trackMap",[80.2707,13.0827],16,function(){syncLiveMapPath();drawAccuracy();});}
+      catch(e){showMapFallback("trackMapFallback","This device cannot draw the map. GPS tracking still works.",[]);return false;}
+      liveMap.on("dragstart",function(){liveFollow=false;$("btnRecenter").classList.remove("on");});
+      if(liveFix)showPosition(liveFix.lat,liveFix.lng,liveFix.acc);
       locateMe();
     }else{
-      google.maps.event.trigger(liveMap,"resize");
+      liveMap.resize();
       if(!gpsTrack){liveFollow=true;locateMe();}
     }
     syncLiveMapPath();
     return true;
   });
 }
-var mapZoomed=false;
-function focusMap(ll){if(!liveMap)return;liveMap.setCenter(ll);liveMap.setZoom(18);}
 function locateMe(){
   if(!navigator.geolocation)return;
   navigator.geolocation.getCurrentPosition(function(pos){
-    if(!liveMap)return;
-    var ll={lat:pos.coords.latitude,lng:pos.coords.longitude};
-    liveMarker.setPosition(ll);liveAccCircle.setCenter(ll);liveAccCircle.setRadius(pos.coords.accuracy||15);
-    if(liveFollow)focusMap(ll);
-    setGpsPill("GPS ready (\u00B1"+Math.round(pos.coords.accuracy)+"m)","ok");
+    var c=pos.coords;
+    showPosition(c.latitude,c.longitude,c.accuracy);
+    followTo(c.latitude,c.longitude);
+    setGpsPill("GPS ready (\u00B1"+Math.round(c.accuracy)+"m)","ok");
   },function(){},{enableHighAccuracy:true,timeout:10000,maximumAge:0});
 }
 function syncLiveMapPath(){
-  if(!liveMap||!livePoly)return;
-  var color=ACT_CFG[gpsTrack?gpsTrack.type:selAct].color;
-  livePoly.setOptions({strokeColor:color});
-  var path=(gpsTrack&&gpsTrack.points||[]).map(function(p){return {lat:p[0],lng:p[1]};});
-  livePoly.setPath(path);
-  if(path.length){
-    liveStartMarker.setPosition(path[0]);liveStartMarker.setMap(liveMap);
-    var last=path[path.length-1];liveMarker.setPosition(last);
-    if(liveFollow)liveMap.panTo(last);
-  }else{
-    liveStartMarker.setMap(null);
-  }
+  if(!liveMap)return;
+  var color=ACT_CFG[gpsTrack?gpsTrack.type:selAct].color,pts=gpsTrack&&gpsTrack.points||[];
+  setShape(liveMap,"route","LineString",pts.map(ll),{"line-color":color,"line-width":5,"line-opacity":.92});
+  if(pts.length){
+    var last=pts[pts.length-1];
+    liveStartMarker.setLngLat(ll(pts[0])).addTo(liveMap);
+    liveMarker.setLngLat(ll(last));
+    if(!liveShown){liveMarker.addTo(liveMap);liveShown=true;}
+    followTo(last[0],last[1]);
+  }else liveStartMarker.remove();
 }
 function setGpsPill(text,cls){var p=$("gpsPill");if(!p)return;p.textContent=text;p.className="gpspill"+(cls?" "+cls:"");}
 
@@ -2750,7 +2770,7 @@ function startGpsSensors(){
   stopGpsWatch();requestWakeLock();
   if(!navigator.geolocation){setGpsPill("GPS unsupported","bad");return;}
   setGpsPill("Acquiring GPS...","");
-  gpsWatchId=navigator.geolocation.watchPosition(onGpsPosition,onGpsError,{enableHighAccuracy:true,maximumAge:2000,timeout:15000});
+  gpsWatchId=navigator.geolocation.watchPosition(onGpsPosition,onGpsError,{enableHighAccuracy:true,maximumAge:0,timeout:15000});
   clearInterval(gpsTickTimer);
   gpsTickTimer=setInterval(updateLiveMetrics,1000);
 }
@@ -2768,16 +2788,19 @@ function onGpsError(err){
 function onGpsPosition(pos){
   var c=pos.coords,acc=Math.round(c.accuracy||999),ll={lat:c.latitude,lng:c.longitude};
   setGpsPill("GPS \u00B1"+acc+"m",acc<=35?"ok":"");
-  if(liveMarker){liveMarker.setPosition(ll);liveAccCircle.setCenter(ll);liveAccCircle.setRadius(c.accuracy||15);if(liveFollow&&liveMap){if(!mapZoomed){focusMap(ll);mapZoomed=true;}else liveMap.panTo(ll);}}
+  showPosition(c.latitude,c.longitude,c.accuracy);followTo(c.latitude,c.longitude);
   if(!gpsTrack||gpsTrack.status!=="running")return;
-  if(acc>55&&gpsTrack.points.length>0)return;
+  // use only good fixes; if none has arrived for 20 s (tall buildings, trees), accept weaker ones
+  var lastT=gpsTrack.points.length?gpsTrack.points[gpsTrack.points.length-1][2]:0;
+  if(acc>(getElapsedSec(gpsTrack)-lastT>20?55:30))return;
   var sec=getElapsedSecAt(gpsTrack,pos.timestamp),pts=gpsTrack.points;
   if(pts.length&&sec<pts[pts.length-1][2])return;                                      // an older fix that arrived out of order
   if(pts.length){
     var prev=pts[pts.length-1],d=haversineM(prev[0],prev[1],c.latitude,c.longitude),dt=Math.max(0.5,sec-prev[2]),addDist=true;
     if(gpsTrack.reanchor){addDist=false;gpsTrack.reanchor=false;gpsTrack.spikes=0;}     // first fix after Resume: you may have moved while paused, so start a new segment
     else{
-      if(d<3)return;
+      // standing still makes the position wander: ignore moves that are small compared with the GPS error
+      if(d<Math.max(4,Math.min(acc,gpsTrack.lastAcc||acc)*0.4))return;
       if(d/dt>ACT_CFG[gpsTrack.type].maxMs){                                           // ignore a few bad fixes, but 5 in a row means you really are somewhere else
         gpsTrack.spikes=(gpsTrack.spikes||0)+1;
         if(gpsTrack.spikes<5)return;
@@ -2792,7 +2815,7 @@ function onGpsPosition(pos){
     if(gpsTrack.lastAlt!==null&&c.altitude-gpsTrack.lastAlt>=3){gpsTrack.elev_m+=(c.altitude-gpsTrack.lastAlt);gpsTrack.lastAlt=c.altitude;}
     else if(gpsTrack.lastAlt===null||c.altitude<gpsTrack.lastAlt-3){gpsTrack.lastAlt=c.altitude;}
   }
-  pts.push(pt);
+  pts.push(pt);gpsTrack.lastAcc=acc;
   if(pts.length%5===0)saveLiveTrack();
   syncLiveMapPath();updateLiveMetrics();
   if(!$("trackMapFallback").hidden)showMapFallback("trackMapFallback","Recording GPS route offline / without map key...",pts,ACT_CFG[gpsTrack.type].color);
@@ -3015,28 +3038,27 @@ function drawDetailRoute(act){
     r.innerHTML='<b>'+sp.km+'</b><span>'+fmtPace(sp.splitSec)+' /km</span><span>'+fmtStopwatch(Math.round(sp.elapsed))+'</span>';
     sb.appendChild(r);
   });
-  ensureGoogleMaps().then(function(ok){
+  ensureMapLib().then(function(ok){
     if(!ok||!pts.length){
       showMapFallback("routeModalFallback",pts.length?"Showing offline route preview":"No GPS points recorded for this activity.",pts,cfg.color);
       return;
     }
     $("routeModalFallback").hidden=true;
+    var draw=function(){
+      if(detailRoute)setShape(detailMap,"route","LineString",detailRoute.path,{"line-color":detailRoute.color,"line-width":5,"line-opacity":.95});
+    };
+    var path=pts.map(ll),bounds=new maplibregl.LngLatBounds(path[0],path[0]);
+    path.forEach(function(p){bounds.extend(p);});
+    detailRoute={path:path.length>1?path:[path[0],path[0]],color:cfg.color};
     if(!detailMap){
-      detailMap=new google.maps.Map($("routeModalMap"),{center:{lat:pts[0][0],lng:pts[0][1]},zoom:15,disableDefaultUI:true,zoomControl:!IS_TOUCH,clickableIcons:false,styles:isDarkUI()?DARK_MAP_STYLE:[]});
-      detailPoly=new google.maps.Polyline({map:detailMap,strokeOpacity:.95,strokeWeight:5});
-    }else{
-      google.maps.event.trigger(detailMap,"resize");
-    }
-    detailMarkers.forEach(function(m){m.setMap(null);});detailMarkers=[];
-    var path=pts.map(function(p){return {lat:p[0],lng:p[1]};}),bounds=new google.maps.LatLngBounds();
-    path.forEach(function(ll){bounds.extend(ll);});
-    detailPoly.setOptions({strokeColor:cfg.color,path:path});
-    detailMarkers.push(new google.maps.Marker({map:detailMap,position:path[0],label:{text:"A",color:"#fff",fontSize:"11px",fontWeight:"700"},icon:{path:google.maps.SymbolPath.CIRCLE,scale:10,fillColor:"#2e9e5b",fillOpacity:1,strokeColor:"#fff",strokeWeight:2}}));
-    detailMarkers.push(new google.maps.Marker({map:detailMap,position:path[path.length-1],label:{text:"B",color:"#fff",fontSize:"11px",fontWeight:"700"},icon:{path:google.maps.SymbolPath.CIRCLE,scale:10,fillColor:"#d1453b",fillOpacity:1,strokeColor:"#fff",strokeWeight:2}}));
-    splits.slice(0,25).forEach(function(sp){
-      detailMarkers.push(new google.maps.Marker({map:detailMap,position:{lat:sp.lat,lng:sp.lng},label:{text:String(sp.km),color:"#fff",fontSize:"10px",fontWeight:"700"},icon:{path:google.maps.SymbolPath.CIRCLE,scale:8,fillColor:"#1d2530",fillOpacity:.9,strokeColor:"#fff",strokeWeight:1.5}}));
-    });
-    detailMap.fitBounds(bounds,36);
+      try{detailMap=newMap("routeModalMap",path[0],15,draw);}
+      catch(e){showMapFallback("routeModalFallback","This device cannot draw the map.",pts,cfg.color);return;}
+    }else{detailMap.resize();draw();}
+    detailMarkers.forEach(function(m){m.remove();});detailMarkers=[];
+    var mark=function(at,text,color,size){detailMarkers.push(new maplibregl.Marker({element:mapDot(text,color,size)}).setLngLat(at).addTo(detailMap));};
+    splits.slice(0,25).forEach(function(sp){mark([sp.lng,sp.lat],String(sp.km),"#1d2530",18);});
+    mark(path[0],"A","#2e9e5b",22);mark(path[path.length-1],"B","#d1453b",22);
+    detailMap.fitBounds(bounds,{padding:36,maxZoom:17,animate:false});
   });
 }
 function openRouteModal(id){
@@ -3070,10 +3092,10 @@ $("actPick").onchange=function(){
 Array.prototype.forEach.call(document.querySelectorAll("#actFilters .chip"),function(b){
   b.onclick=function(){actFilter=b.getAttribute("data-filter");renderTrackHistory();};
 });
-$("btnMapType").onclick=function(){mapTypeIdx=(mapTypeIdx+1)%MAP_TYPES.length;$("btnMapType").title=MAP_TYPES[mapTypeIdx][1];toast("Map type: "+MAP_TYPES[mapTypeIdx][1]);if(liveMap)liveMap.setMapTypeId(MAP_TYPES[mapTypeIdx][0]);};
+$("btnMapType").onclick=function(){mapTypeIdx=(mapTypeIdx+1)%MAP_TYPES.length;$("btnMapType").title=MAP_TYPES[mapTypeIdx][1];toast("Map type: "+MAP_TYPES[mapTypeIdx][1]);if(liveMap)liveMap.setStyle(mapStyle(),{diff:false});};
 $("gBack").onclick=function(){goTab("home");};
 $("gExpand").onclick=function(){var m=$("gMore");m.hidden=!m.hidden;};
-$("btnRecenter").onclick=function(){liveFollow=true;mapZoomed=false;locateMe();$("btnRecenter").classList.add("on");if(liveMap&&liveMarker&&liveMarker.getPosition())liveMap.panTo(liveMarker.getPosition());};
+$("btnRecenter").onclick=function(){liveFollow=true;mapZoomed=false;locateMe();$("btnRecenter").classList.add("on");if(liveMap&&liveFix)followTo(liveFix.lat,liveFix.lng);};
 $("trkStart").onclick=function(){if(selKind()==="gps")ensureLocation(function(ok){if(ok)startGpsActivity();});else startRecordedExercise();};
 $("trkPause").onclick=togglePauseGps;
 $("trkFinish").onclick=openSaveGps;
@@ -3096,7 +3118,7 @@ document.addEventListener("visibilitychange",function(){
   if(document.hidden&&gpsTrack)saveLiveTrack();
   else if(!document.hidden&&gpsTrack&&gpsTrack.status==="running"){
     startGpsSensors();                                                                 // re-attach the GPS watch and the wake lock
-    if(liveMap&&window.google&&google.maps){setTimeout(function(){google.maps.event.trigger(liveMap,"resize");syncLiveMapPath();updateLiveMetrics();},250);}   // the map can come back blank after the screen was off
+    if(liveMap){setTimeout(function(){liveMap.resize();syncLiveMapPath();updateLiveMetrics();},250);}   // the map can come back blank after the screen was off
   }
 });
 
