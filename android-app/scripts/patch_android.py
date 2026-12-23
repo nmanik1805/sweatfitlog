@@ -16,6 +16,7 @@ PERMS = [
     "android.permission.FOREGROUND_SERVICE_LOCATION",
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.WAKE_LOCK",
+    "android.permission.ACTIVITY_RECOGNITION",
 ]
 x = open(manifest, encoding="utf-8").read()
 add = ""
@@ -106,6 +107,12 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
     @Override
+    public void onCreate(android.os.Bundle state) {
+        registerPlugin(StepSensorPlugin.class);
+        super.onCreate(state);
+    }
+
+    @Override
     public void onPause() {
         super.onPause();
         CookieManager.getInstance().flush();   // write the login cookie to disk
@@ -118,6 +125,71 @@ public class MainActivity extends BridgeActivity {
     }
 }
 """)
+        java = """
+
+import android.Manifest;
+import android.content.Context;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+
+@CapacitorPlugin(name = "StepSensor", permissions = { @Permission(alias = "steps", strings = { Manifest.permission.ACTIVITY_RECOGNITION }) })
+public class StepSensorPlugin extends Plugin implements SensorEventListener {
+    private long count = -1;
+    private boolean listening = false;
+
+    @PluginMethod
+    public void start(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 29 && getPermissionState("steps") != PermissionState.GRANTED) {
+            requestPermissionForAlias("steps", call, "afterPermission");
+        } else {
+            listen(call);
+        }
+    }
+
+    @PermissionCallback
+    private void afterPermission(PluginCall call) {
+        if (getPermissionState("steps") == PermissionState.GRANTED) listen(call);
+        else call.reject("Permission denied");
+    }
+
+    private void listen(PluginCall call) {
+        SensorManager sm = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
+        Sensor s = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
+        if (s == null) { call.reject("No step sensor"); return; }
+        if (!listening) listening = sm.registerListener(this, s, SensorManager.SENSOR_DELAY_UI);
+        new Handler(Looper.getMainLooper()).postDelayed(call::resolve, 700);
+    }
+
+    @PluginMethod
+    public void read(PluginCall call) {
+        if (!listening) { listen(call); return; }
+        if (count < 0) { call.reject("No reading yet"); return; }
+        JSObject r = new JSObject();
+        r.put("count", count);
+        call.resolve(r);
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent e) { count = (long) e.values[0]; }
+
+    @Override
+    public void onAccuracyChanged(Sensor s, int accuracy) { }
+}
+"""
+        open(os.path.join(os.path.dirname(path), "StepSensorPlugin.java"), "w", encoding="utf-8").write(pkg + java)
         print("Login cookie flush added to MainActivity.")
     else:
         print("MainActivity.java not found: cookie flush skipped.")

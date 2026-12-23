@@ -887,7 +887,7 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
       <p><b>Maps and location.</b> GPS tracking uses your phone's location only while you record an activity. When a map is shown, Google Maps loads the map and receives your IP address and the area you view.</p>
       <p><b>Not medical advice.</b> SweatFitLog is a general fitness tracker. Talk to a doctor before starting an exercise or weight loss plan, especially if you have a health condition.</p>
       <p><b>Age.</b> SweatFitLog is for people aged 18 and above.</p>
-      <p><b>Contact.</b> <span id="supportMail">See the support email on the app store listing.</span></p>
+      <p><b>Contact.</b> &#9993;&#65039; <a href="mailto:nmanik1805@gmail.com">nmanik1805@gmail.com</a></p>
     </div>
   </div>
 </div>
@@ -1052,7 +1052,7 @@ function sessionExpired(){showAuth("Your session expired. Please log in again. O
 /* ---------- shared profile fields ---------- */
 var GENDERS=[["","Select"],["male","Male"],["female","Female"],["other","Other"],["prefer_not","Prefer not to say"]];
 var ACTIVITY=[["","Select"],["sedentary","Mostly sitting (desk job)"],["light","Light (some walking)"],["moderate","Moderate (active most days)"],["active","Very active"]];
-var DIETS=[["","Select"],["non_veg","Non-vegetarian"],["eggetarian","Eggetarian"],["veg","Vegetarian"]];
+var DIETS=[["","Select"],["non_veg","Non-vegetarian"],["eggetarian","Eggetarian"],["veg","Vegetarian"],["vegan","Vegan"]];
 var GOALS=[["","Select"],["lose_weight","Lose weight / belly fat"],["build_muscle","Build muscle"],["stay_fit","Stay fit"]];
 var FIELDS=["name","gender","dob","height_cm","weight_kg","goal_weight_kg","activity","diet","goal","notes"];
 function opts(list){return list.map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>';}).join("");}
@@ -1571,15 +1571,16 @@ function renderStrip(){
 
 /* ---------- walk / run: step estimate and plan sync ---------- */
 function isFoot(t){return t==="walking"||t==="running";}
+function actSteps(a){return a&&isFoot(a.type)&&a.steps!=null?a.steps:stepCount(a.type,a.distance_m);}
 function stepCount(type,distM){          // estimated from GPS distance and height, so it also works with the screen off
   if(!isFoot(type))return 0;
   var h=((me&&me.height_cm)||170)/100;
   return Math.round((distM||0)/(h*(type==="running"?0.6:0.415)));
 }
-function stepText(type,distM){return "\u2248 "+stepCount(type,distM).toLocaleString()+" steps";}
+function stepText(a){return (a.steps!=null?"":"\u2248 ")+actSteps(a).toLocaleString()+" steps";}
 function footActs(date){return acts.list.filter(function(a){return a.date===date&&isFoot(a.type)&&(a.seconds||0)>=60;});}
 var STEP_GOAL=8000;                      // lower end of the plan's 8,000-10,000 target
-function stepsOn(date){return acts.list.reduce(function(n,a){return n+(a.date===date?stepCount(a.type,a.distance_m):0);},0);}
+function stepsOn(date){return acts.list.reduce(function(n,a){return n+(a.date===date?actSteps(a):0);},0);}
 function syncPlanWalk(date,removed){     // keeps the plan's Steps and walk items in step with recorded walks and runs
   var w=Math.floor((dayNum(date)-planStartMonday())/7)+1,d=(dayNum(date)+3)%7,has=footActs(date).length>0,total=stepsOn(date),changed=false;
   if(w<1||w>MAXWEEK)return;
@@ -2360,7 +2361,7 @@ function renderActive(){
     var di=Math.round((Date.parse(a.date+"T00:00:00Z")-Date.parse(ws+"T00:00:00Z"))/86400000);
     if(di<0||di>6)return;
     per[di]+=a.seconds||0;total+=a.seconds||0;n++;
-    steps+=stepCount(a.type,a.distance_m);
+    steps+=actSteps(a);
   });
   $("atTotal").textContent=total?fmtDur(total):"-";
   $("twTime").textContent=total?fmtDur(total):"-";
@@ -2423,7 +2424,7 @@ function renderHistory(){
     gs.forEach(function(a){
       var t=gKm[a.type]!==undefined?a.type:"walking";
       time+=a.seconds||0;gKm[t]+=(a.distance_m||0)/1000;gSec[t]+=a.seconds||0;gN[t]++;pd[t]+=(a.distance_m||0)/1000;
-      steps+=stepCount(a.type,a.distance_m);
+      steps+=actSteps(a);
     });
     perDay.push(pd);
     var row=el("div","hrow"+(n>0?" on":"")),head=el("div","hhead");
@@ -2435,7 +2436,7 @@ function renderHistory(){
     gs.forEach(function(a){
       var cfg=ACT_CFG[a.type]||ACT_CFG.walking,km=(a.distance_m||0)/1000;
       var metric=cfg.unit==="speed"?(a.avg_speed_kmh||0).toFixed(1)+" km/h":fmtPace(a.avg_pace_sec_km)+" /km";
-      row.appendChild(el("div","hline",cfg.noun+" \u00B7 "+km.toFixed(2)+" km \u00B7 "+fmtDur(a.seconds||0)+" \u00B7 "+metric+(isFoot(a.type)?" \u00B7 "+stepText(a.type,a.distance_m):"")));
+      row.appendChild(el("div","hline",cfg.noun+" \u00B7 "+km.toFixed(2)+" km \u00B7 "+fmtDur(a.seconds||0)+" \u00B7 "+metric+(isFoot(a.type)?" \u00B7 "+stepText(a):"")));
     });
     box.appendChild(row);
   }
@@ -2661,20 +2662,26 @@ function initLiveMap(){
       liveMarker=new google.maps.Marker({map:liveMap,icon:{path:google.maps.SymbolPath.CIRCLE,scale:7,fillColor:"#0fb5d6",fillOpacity:1,strokeColor:"#fff",strokeWeight:2.5}});
       liveAccCircle=new google.maps.Circle({map:liveMap,fillColor:"#0fb5d6",fillOpacity:.12,strokeOpacity:0,radius:0});
       liveStartMarker=new google.maps.Marker({map:null,label:{text:"S",color:"#fff",fontSize:"11px",fontWeight:"700"},icon:{path:google.maps.SymbolPath.CIRCLE,scale:10,fillColor:"#2e9e5b",fillOpacity:1,strokeColor:"#fff",strokeWeight:2}});
-      if(navigator.geolocation){
-        navigator.geolocation.getCurrentPosition(function(pos){
-          var ll={lat:pos.coords.latitude,lng:pos.coords.longitude};
-          if(!gpsTrack||!gpsTrack.points.length)liveMap.setCenter(ll);
-          liveMarker.setPosition(ll);liveAccCircle.setCenter(ll);liveAccCircle.setRadius(pos.coords.accuracy||15);
-          setGpsPill("GPS ready (\u00B1"+Math.round(pos.coords.accuracy)+"m)","ok");
-        },function(){},{enableHighAccuracy:true,timeout:10000});
-      }
+      locateMe();
     }else{
       google.maps.event.trigger(liveMap,"resize");
+      if(!gpsTrack){liveFollow=true;locateMe();}
     }
     syncLiveMapPath();
     return true;
   });
+}
+var mapZoomed=false;
+function focusMap(ll){if(!liveMap)return;liveMap.setCenter(ll);liveMap.setZoom(18);}
+function locateMe(){
+  if(!navigator.geolocation)return;
+  navigator.geolocation.getCurrentPosition(function(pos){
+    if(!liveMap)return;
+    var ll={lat:pos.coords.latitude,lng:pos.coords.longitude};
+    liveMarker.setPosition(ll);liveAccCircle.setCenter(ll);liveAccCircle.setRadius(pos.coords.accuracy||15);
+    if(liveFollow)focusMap(ll);
+    setGpsPill("GPS ready (\u00B1"+Math.round(pos.coords.accuracy)+"m)","ok");
+  },function(){},{enableHighAccuracy:true,timeout:10000,maximumAge:0});
 }
 function syncLiveMapPath(){
   if(!liveMap||!livePoly)return;
@@ -2761,7 +2768,7 @@ function onGpsError(err){
 function onGpsPosition(pos){
   var c=pos.coords,acc=Math.round(c.accuracy||999),ll={lat:c.latitude,lng:c.longitude};
   setGpsPill("GPS \u00B1"+acc+"m",acc<=35?"ok":"");
-  if(liveMarker){liveMarker.setPosition(ll);liveAccCircle.setCenter(ll);liveAccCircle.setRadius(c.accuracy||15);if(liveFollow&&liveMap)liveMap.panTo(ll);}
+  if(liveMarker){liveMarker.setPosition(ll);liveAccCircle.setCenter(ll);liveAccCircle.setRadius(c.accuracy||15);if(liveFollow&&liveMap){if(!mapZoomed){focusMap(ll);mapZoomed=true;}else liveMap.panTo(ll);}}
   if(!gpsTrack||gpsTrack.status!=="running")return;
   if(acc>55&&gpsTrack.points.length>0)return;
   var sec=getElapsedSecAt(gpsTrack,pos.timestamp),pts=gpsTrack.points;
@@ -2805,7 +2812,7 @@ function updateLiveMetrics(){
     $("tSubLbl").textContent="Avg speed";$("tSubVal").textContent=kmh.toFixed(1)+" km/h";
   }
   $("tCal").textContent=cal;
-  $("tSteps").hidden=!isFoot(type);$("tSteps").textContent=stepText(type,distM);
+  $("tSteps").hidden=!isFoot(type);$("tSteps").textContent=stepText(gpsTrack||{type:type,distance_m:0});
   $("tElev").textContent=Math.round(gpsTrack?gpsTrack.elev_m:0)+" m";
   $("trkStatus").textContent=!gpsTrack?(run?"Timing":"Ready"):(gpsTrack.status==="running"?"Tracking "+cfg.label:"Paused");
   if(gpsTrack&&gpsTrack.status==="running"&&Date.now()-(gpsTrack.savedAt||0)>10000)saveLiveTrack();   // keep the recording safe if the app is closed
@@ -2849,27 +2856,28 @@ function updateGpsBar(){
   if(gpsVis){
     bar.className="runbar gpsbar"+(runVis?" lifted":"");
     $("gpsBarTitle").textContent=ACT_CFG[gpsTrack.type].label+(gpsTrack.status==="paused"?" (Paused)":" \u00B7 Live GPS");
-    $("gpsBarStats").textContent=fmtStopwatch(getElapsedSec(gpsTrack))+" \u00B7 "+(gpsTrack.distance_m/1000).toFixed(2)+" km"+(isFoot(gpsTrack.type)?" \u00B7 "+stepText(gpsTrack.type,gpsTrack.distance_m):"");
+    $("gpsBarStats").textContent=fmtStopwatch(getElapsedSec(gpsTrack))+" \u00B7 "+(gpsTrack.distance_m/1000).toFixed(2)+" km"+(isFoot(gpsTrack.type)?" \u00B7 "+stepText(gpsTrack):"");
   }
   document.body.classList.toggle("bar-r",runVis);document.body.classList.toggle("bar-g",gpsVis);
 }
 function startGpsActivity(){
   var id=newId();
   gpsTrack={id:id,type:selAct,startIso:new Date().toISOString(),date:todayLocal(),activeMs:0,segStartMs:Date.now(),status:"running",distance_m:0,elev_m:0,lastAlt:null,points:[],location:"",locFail:false};
-  liveFollow=true;$("btnRecenter").classList.add("on");$("trkSaveBox").hidden=true;
+  liveFollow=true;mapZoomed=false;$("btnRecenter").classList.add("on");$("trkSaveBox").hidden=true;
   saveLiveTrack();updateTrackControls();
   initLiveMap().then(function(){syncLiveMapPath();});     // the map is only created now, when the activity starts
   startGpsSensors();
+  var S=CAP&&CAP.Plugins&&CAP.Plugins.StepSensor;if(S&&isFoot(selAct))S.start().then(sampleSteps).catch(function(){});
   captureLocation(function(label){if(gpsTrack&&gpsTrack.id===id){gpsTrack.location=label;gpsTrack.locFail=!label;saveLiveTrack();updateTrackControls();}});
 }
 function togglePauseGps(){
   if(!gpsTrack)return;
   if(gpsTrack.status==="running"){
     gpsTrack.activeMs+=Date.now()-gpsTrack.segStartMs;gpsTrack.segStartMs=0;gpsTrack.status="paused";
-    stopGpsWatch();setGpsPill("Paused","");
+    stopGpsWatch();setGpsPill("Paused","");sampleSteps();
   }else{
     gpsTrack.segStartMs=Date.now();gpsTrack.status="running";gpsTrack.reanchor=true;
-    startGpsSensors();
+    startGpsSensors();sampleSteps();
   }
   saveLiveTrack();updateTrackControls();
 }
@@ -2878,7 +2886,7 @@ function openSaveGps(){
   if(gpsTrack.status==="running")togglePauseGps();
   var sec=getElapsedSec(gpsTrack);
   if(sec<5){toast("Activity is under 5 seconds — keep going or tap Discard.");return;}
-  $("trkSummary").textContent=ACT_ICON[gpsTrack.type]+" "+ACT_CFG[gpsTrack.type].label+" \u00B7 "+(gpsTrack.distance_m/1000).toFixed(2)+" km \u00B7 "+fmtDur(sec)+" \u00B7 "+Math.round(gpsTrack.elev_m)+" m elevation gain \u00B7 "+calcCalories(gpsTrack.type,sec,gpsTrack.distance_m)+" kcal"+(isFoot(gpsTrack.type)?" \u00B7 "+stepText(gpsTrack.type,gpsTrack.distance_m):"");
+  $("trkSummary").textContent=ACT_ICON[gpsTrack.type]+" "+ACT_CFG[gpsTrack.type].label+" \u00B7 "+(gpsTrack.distance_m/1000).toFixed(2)+" km \u00B7 "+fmtDur(sec)+" \u00B7 "+Math.round(gpsTrack.elev_m)+" m elevation gain \u00B7 "+calcCalories(gpsTrack.type,sec,gpsTrack.distance_m)+" kcal"+(isFoot(gpsTrack.type)?" \u00B7 "+stepText(gpsTrack):"");
   $("trkTitle").value=partOfDay(gpsTrack.startIso)+" "+ACT_CFG[gpsTrack.type].noun;
   $("trkNotes").value="";
   $("trkSaveBox").hidden=false;updateTrackControls();
@@ -2892,7 +2900,7 @@ function confirmSaveGps(){
     notes:$("trkNotes").value.trim(),start:gpsTrack.startIso,end:new Date().toISOString(),date:gpsTrack.date,
     seconds:sec,distance_m:dist,avg_speed_kmh:km>0?+(km/(sec/3600)).toFixed(2):0,
     avg_pace_sec_km:km>=0.02?+(sec/km).toFixed(1):null,calories:calcCalories(gpsTrack.type,sec,dist),
-    elevation_gain_m:Math.round(gpsTrack.elev_m*10)/10,point_count:gpsTrack.points.length,preview:preview,location:gpsTrack.location||""
+    elevation_gain_m:Math.round(gpsTrack.elev_m*10)/10,point_count:gpsTrack.points.length,steps:gpsTrack.steps,preview:preview,location:gpsTrack.location||""
   };
   var full=Object.assign({},summary,{points:downsamplePts(gpsTrack.points,3500)});   // keeps the upload small
   actsCache[summary.id]=full;
@@ -2901,7 +2909,7 @@ function confirmSaveGps(){
   gpsTrack=null;saveLiveTrack();stopGpsWatch();$("trkSaveBox").hidden=true;
   if(isFoot(summary.type)&&sec>=60)syncPlanWalk(summary.date);
   syncLiveMapPath();updateTrackControls();renderTrackHistory();renderDashGps();
-  toast(ACT_ICON[summary.type]+" "+summary.title+" \u00B7 "+(dist/1000).toFixed(2)+" km \u00B7 "+Math.round(summary.elevation_gain_m)+" m elev \u00B7 "+summary.calories+" kcal"+(isFoot(summary.type)?" \u00B7 "+stepText(summary.type,dist):""));
+  toast(ACT_ICON[summary.type]+" "+summary.title+" \u00B7 "+(dist/1000).toFixed(2)+" km \u00B7 "+Math.round(summary.elevation_gain_m)+" m elev \u00B7 "+summary.calories+" kcal"+(isFoot(summary.type)?" \u00B7 "+stepText(summary):""));
   flush().then(function(){scheduleStats();refreshView();});
   goTab("home");
 }
@@ -2997,7 +3005,7 @@ function drawDetailRoute(act){
   $("rmCal").textContent=(act.calories||0)+" kcal";
   $("rmElev").textContent=Math.round(act.elevation_gain_m||0)+" m";
   if(act.location){var lc=document.createElement("div");lc.className="locline";lc.innerHTML=PIN_SVG+"<span></span>";lc.querySelector("span").textContent=act.location;$("rmHeader").appendChild(lc);}
-  if(isFoot(act.type)){var sl=document.createElement("div");sl.className="hint";sl.textContent=stepText(act.type,act.distance_m);$("rmHeader").appendChild(sl);}
+  if(isFoot(act.type)){var sl=document.createElement("div");sl.className="hint";sl.textContent=stepText(act);$("rmHeader").appendChild(sl);}
   $("rmNotesRow").hidden=!act.notes;$("rmNotes").textContent=act.notes||"";
   var splits=computeSplits(act.points||[]);
   $("rmSplitsWrap").hidden=!splits.length;
@@ -3065,7 +3073,7 @@ Array.prototype.forEach.call(document.querySelectorAll("#actFilters .chip"),func
 $("btnMapType").onclick=function(){mapTypeIdx=(mapTypeIdx+1)%MAP_TYPES.length;$("btnMapType").title=MAP_TYPES[mapTypeIdx][1];toast("Map type: "+MAP_TYPES[mapTypeIdx][1]);if(liveMap)liveMap.setMapTypeId(MAP_TYPES[mapTypeIdx][0]);};
 $("gBack").onclick=function(){goTab("home");};
 $("gExpand").onclick=function(){var m=$("gMore");m.hidden=!m.hidden;};
-$("btnRecenter").onclick=function(){liveFollow=true;$("btnRecenter").classList.add("on");if(liveMap&&liveMarker&&liveMarker.getPosition())liveMap.panTo(liveMarker.getPosition());};
+$("btnRecenter").onclick=function(){liveFollow=true;mapZoomed=false;locateMe();$("btnRecenter").classList.add("on");if(liveMap&&liveMarker&&liveMarker.getPosition())liveMap.panTo(liveMarker.getPosition());};
 $("trkStart").onclick=function(){if(selKind()==="gps")ensureLocation(function(ok){if(ok)startGpsActivity();});else startRecordedExercise();};
 $("trkPause").onclick=togglePauseGps;
 $("trkFinish").onclick=openSaveGps;
@@ -3114,7 +3122,35 @@ Array.prototype.forEach.call(document.querySelectorAll("#botnav .nb"),function(b
 function nativeApp(){return (CAP&&CAP.Plugins&&CAP.Plugins.App)||null;}
 (function(){var app=nativeApp();if(app&&app.addListener)app.addListener("backButton",function(){handleBack(true,function(){});});})();
 
-fetch("/api/support").then(function(r){return r.json();}).then(function(d){if(d.email)$("supportMail").textContent=d.email;}).catch(function(){});
+/* ---------- Android: phone step sensor ---------- */
+function sampleSteps(){
+  var S=CAP&&CAP.Plugins&&CAP.Plugins.StepSensor,t=gpsTrack;
+  if(!S||!t||!isFoot(t.type))return;
+  S.read().then(function(r){
+    if(gpsTrack!==t||!(r.count>=0))return;
+    if(t.steps==null)t.steps=0;
+    else if(t.stepLive&&r.count>=t.stepBase)t.steps+=r.count-t.stepBase;
+    t.stepBase=r.count;t.stepLive=t.status==="running";
+    saveLiveTrack();updateLiveMetrics();
+  }).catch(function(){});              // no sensor or permission: the distance estimate is used
+}
+setInterval(function(){if(gpsTrack&&gpsTrack.status==="running")sampleSteps();},2000);
+
+/* ---------- Android: workout reminder between 6 and 8 am ---------- */
+(function(){
+  var N=CAP&&CAP.Plugins&&CAP.Plugins.LocalNotifications;if(!N)return;
+  var TEXT=["Rise and move! Your workout is waiting.","Good morning! Start your workout now.","Small steps count. Lace up and go!","Your future self says: train today.","Wake up, warm up, work out!","One workout closer to your goal.","Fresh morning, fresh energy. Let's move!"];
+  N.requestPermissions().then(function(p){
+    if(p.display!=="granted")return;
+    var list=[],now=new Date();
+    for(var i=0;i<30;i++){
+      var at=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i),day=Math.floor(at.getTime()/864e5),r=(day*7919)%120;
+      at.setHours(6,r,0,0);                       // same "random" minute for a date, however often the app opens
+      if(at>now)list.push({id:7000+(day%1000),title:"SweatFitLog",body:TEXT[(day*31)%TEXT.length],schedule:{at:at,allowWhileIdle:true}});
+    }
+    return N.getPending().then(function(q){return q.notifications.length?N.cancel(q):null;}).then(function(){return N.schedule({notifications:list});});
+  }).catch(function(){});
+})();
 
 /* ---------- posts (feed) ---------- */
 var posts={list:[],queue:[]},flushingP=false,pmCtx=null;
@@ -3235,7 +3271,7 @@ $("pmDelete").onclick=function(){
     else if(post.kind==="activity"){
       var gone=acts.list.filter(function(x){return x.id===post.ref;})[0];
       acts.list=acts.list.filter(function(x){return x.id!==post.ref;});acts.queue=acts.queue.filter(function(x){return x.id!==post.ref;});delete actsCache[post.ref];
-      saveActs();if(gone&&isFoot(gone.type)&&(gone.seconds||0)>=60)syncPlanWalk(gone.date,stepCount(gone.type,gone.distance_m));renderTrackHistory();renderDashGps();scheduleStats();
+      saveActs();if(gone&&isFoot(gone.type)&&(gone.seconds||0)>=60)syncPlanWalk(gone.date,actSteps(gone));renderTrackHistory();renderDashGps();scheduleStats();
     }
     closePostComposer();toast(post.kind==="daily"?"Post deleted":"Post and exercise deleted");refreshView();
   }).catch(function(e){if(e&&e.status===401){sessionExpired();return;}setMsg("pmMsg",e.status?e.message:"You are offline.");});
@@ -3268,7 +3304,7 @@ function removeActivity(id,done){
     var gone=acts.list.filter(function(x){return x.id===id;})[0];
     acts.list=acts.list.filter(function(x){return x.id!==id;});acts.queue=acts.queue.filter(function(x){return x.id!==id;});delete actsCache[id];
     posts.list=posts.list.filter(function(p){return !(p.kind==="activity"&&p.ref===id);});posts.queue=posts.queue.filter(function(p){return p.ref!==id;});
-    saveActs();savePosts();if(gone&&isFoot(gone.type)&&(gone.seconds||0)>=60)syncPlanWalk(gone.date,stepCount(gone.type,gone.distance_m));if(done)done();renderTrackHistory();renderDashGps();refreshView();scheduleStats();toast("Deleted from your account.");
+    saveActs();savePosts();if(gone&&isFoot(gone.type)&&(gone.seconds||0)>=60)syncPlanWalk(gone.date,actSteps(gone));if(done)done();renderTrackHistory();renderDashGps();refreshView();scheduleStats();toast("Deleted from your account.");
   }).catch(function(e){if(e&&e.status===401){sessionExpired();return;}toast(e.status?e.message:"Connect to the internet to delete.");});
 }
 function removeDailyPost(p){
@@ -3294,7 +3330,7 @@ function actCard(it){
   st.appendChild(cfg.unit==="speed"?statCell((a.avg_speed_kmh||0).toFixed(1)+" km/h","Avg speed"):statCell(fmtPace(a.avg_pace_sec_km)+" /km","Pace"));
   st.appendChild(statCell(fmtDur(a.seconds||0),"Time"));
   c.appendChild(st);
-  if(isFoot(a.type))c.appendChild(el("div","acap","\uD83D\uDC5F "+stepText(a.type,a.distance_m)));
+  if(isFoot(a.type))c.appendChild(el("div","acap","\uD83D\uDC5F "+stepText(a)));
   var act=el("div","aact");
   var shb=el("button","chip","Share");shb.type="button";shb.onclick=function(){shareActivityImage(a);};act.appendChild(shb);
   if(p)postActions(p,act,true);

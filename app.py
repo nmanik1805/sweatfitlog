@@ -45,7 +45,7 @@ gps_activities = db["gps_activities"]  # GPS tracks: walking, running, cycling w
 
 GENDERS = {"male", "female", "other", "prefer_not"}
 ACTIVITY = {"sedentary", "light", "moderate", "active"}
-DIETS = {"non_veg", "eggetarian", "veg"}
+DIETS = {"non_veg", "eggetarian", "veg", "vegan"}
 GOALS = {"lose_weight", "build_muscle", "stay_fit"}
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
 PID_RE = re.compile(r"^SFL(\d{5}|[A-Z0-9]{6})$")  # new IDs: SFL + 5 digits. Older 6-character IDs still log in.
@@ -996,6 +996,7 @@ def gps_summary(x):
         "end": iso_z(x["end"]),
         "seconds": x["seconds"],
         "distance_m": x["distance_m"],
+        "steps": x.get("steps"),
         "avg_pace_sec_km": x.get("avg_pace_sec_km"),
         "avg_speed_kmh": x.get("avg_speed_kmh", 0),
         "calories": x.get("calories", 0),
@@ -1062,6 +1063,7 @@ def add_activity():
         "end": end,
         "seconds": secs,
         "distance_m": round(dist_m, 1),
+        "steps": None if data.get("steps") is None else int(to_num(data.get("steps"), 0, 200000) or 0),
         "avg_pace_sec_km": avg_pace,
         "avg_speed_kmh": avg_speed,
         "calories": round(cals),
@@ -1401,7 +1403,7 @@ def public_post(token):
 
 # ---------------- public privacy policy (linked from app store listings) ----------------
 def support_email():
-    return os.environ.get("SUPPORT_EMAIL", "").strip()
+    return os.environ.get("SUPPORT_EMAIL", "").strip() or "nmanik1805@gmail.com"
 
 
 @app.get("/api/support")
@@ -1416,14 +1418,14 @@ PRIVACY_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <h1>SweatFitLog Privacy Policy</h1>
 <p>Last updated: 23 December 2026. This policy covers the SweatFitLog app and website.</p>
 <h2>Who can use it</h2><p>SweatFitLog is for people aged 18 and above. We do not knowingly collect data from anyone younger.</p>
-<h2>What we collect</h2><p>Your name, email, mobile number, date of birth, gender, height, weight, goal weight, goal, diet, activity level and notes. Your workout ticks and workout days, exercise timings, GPS routes you choose to track (with distance and time), posts you create, weight and body measurements, and the date you last opened the app. Step counts and calories are estimates calculated from this data.</p>
+<h2>What we collect</h2><p>Your name, email, mobile number, date of birth, gender, height, weight, goal weight, goal, diet, activity level and notes. Your workout ticks and workout days, exercise timings, GPS routes you choose to track (with distance and time), posts you create, weight and body measurements, and the date you last opened the app. On Android, with your permission, the phone step sensor counts steps during walks and runs. Otherwise steps are estimated. Calories are estimates.</p>
 <h2>Why</h2><p>To run your account, record your workouts and show your progress. We do not sell your data or use it for advertising.</p>
 <h2>Location</h2><p>Your location is used only while you record a walk, run or ride. On Android, recording can continue with the screen off and shows a notification while it does.</p>
 <h2>Sharing and third parties</h2><p>Data is stored in the database and hosting services used to run the app. When a map is shown, Google Maps receives your IP address and the area you view. A post is private unless you choose to share it by link. Anyone with that link can see your first name, the title, caption and summary; the first and last 200 m of the route are hidden.</p>
 <h2>Security</h2><p>Passwords are stored as hashes, never as plain text.</p>
 <h2>Retention, download and deletion</h2><p>We keep your data while your account exists. In Profile you can download your data (CSV) or delete your account and its data. You can also email us to ask for access, correction or deletion.</p>
 <h2>Not medical advice</h2><p>SweatFitLog is a general fitness tracker. Talk to a doctor before starting an exercise or weight loss plan.</p>
-<h2>Contact</h2><p>{{ email or "Support email not set yet." }}</p>
+<h2>Contact</h2><p>&#9993;&#65039; <a href="mailto:{{ email }}">{{ email }}</a></p>
 <p><a href="/">Back to SweatFitLog</a></p></body></html>"""
 
 
