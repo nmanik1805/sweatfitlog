@@ -2588,7 +2588,7 @@ function checkLocation(done){                 // watch for a few seconds and kee
     if(acc<=20)finish();
   }
   if(BG){
-    BG.addWatcher({requestPermissions:true,stale:false,distanceFilter:0},function(l,err){if(err)finish();else if(l)add(l.latitude,l.longitude,l.accuracy);})
+    addWatcher(BG,{requestPermissions:true,stale:false,distanceFilter:0},function(l,err){if(err)finish();else if(l)add(l.latitude,l.longitude,l.accuracy);})
       .then(function(id){bgId=id;if(over)BG.removeWatcher({id:id});}).catch(finish);
   }else if(navigator.geolocation){
     webId=navigator.geolocation.watchPosition(function(p){add(p.coords.latitude,p.coords.longitude,p.coords.accuracy);},function(e){if(e.code===1)finish();},{enableHighAccuracy:true,maximumAge:0,timeout:12000});
@@ -2789,12 +2789,18 @@ var CAP=window.Capacitor||null;
 var NATIVE_APP=!!(CAP&&((typeof CAP.isNativePlatform==="function"&&CAP.isNativePlatform())||(typeof CAP.getPlatform==="function"&&CAP.getPlatform()!=="web")))||/SweatFitLogApp/.test(navigator.userAgent);
 function nativeBG(){try{return (CAP&&CAP.Plugins&&CAP.Plugins.BackgroundGeolocation)||(CAP&&CAP.registerPlugin&&CAP.registerPlugin("BackgroundGeolocation"))||null;}catch(e){return null;}}
 var bgWatcherId=null,bgToken=0;
+function addWatcher(BG,options,onFix){   // inside the Android app this returns the ID itself, not a Promise
+  return new Promise(function(resolve,reject){
+    var id=BG.addWatcher(options,onFix);
+    if(id)resolve(id);else reject(new Error("GPS unavailable"));
+  });
+}
 function startNativeWatch(BG){
   if(bgWatcherId!==null)return;                         // already running (for example after the app comes back to the front)
   try{if(!localStorage.getItem("sfl_bg_tip")){localStorage.setItem("sfl_bg_tip","1");toast("Tip: set SweatFitLog's battery use to Unrestricted so tracking continues with the screen off.");}}catch(e){}
   var token=++bgToken,noun=(ACT_CFG[gpsTrack?gpsTrack.type:selAct]||ACT_CFG.walking).noun.toLowerCase();
   setGpsPill("Acquiring GPS...","");
-  BG.addWatcher({
+  addWatcher(BG,{
     backgroundTitle:"SweatFitLog is recording your "+noun,
     backgroundMessage:"Tap to return to your activity.",
     requestPermissions:true,stale:false,distanceFilter:2    // only report real movement: less work for the phone
