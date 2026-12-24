@@ -94,6 +94,13 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 .pid.small{font-size:1.25rem;letter-spacing:.08em;margin:8px 0}
 .topbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
 .topbar[hidden]{display:none}
+.bell{position:relative;flex:none;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.bell svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.reddot{position:absolute;top:7px;right:8px;width:10px;height:10px;border-radius:50%;background:#e5383b;border:2px solid var(--card)}
+.reddot[hidden]{display:none}
+.nitem{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;background:var(--card)}
+.nitem.new{border-color:#e5383b}
+.nitem span{display:block;font-size:.75rem;color:var(--muted);margin-top:4px}
 .brand{font-size:1.3rem;font-weight:700}
 .menuwrap{position:relative}
 .avatar{width:42px;height:42px;border-radius:50%;border:2px solid var(--accent-bg);background:var(--accent-bg);color:var(--on-accent);font:inherit;font-weight:700;font-size:.95rem;cursor:pointer}
@@ -325,6 +332,7 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
 <main>
   <div class="topbar" id="topbar" hidden>
     <div><div class="brand wm">Sweat<span class="fit">Fit</span>Log</div><div class="pct" id="uLine"></div></div>
+    <button class="bell" id="bellBtn" type="button" aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16v-5a6 6 0 0 0-12 0v5l-2 2h16zM10 21h4"/></svg><span class="reddot" id="bellDot" hidden></span></button>
   </div>
 
   <div id="bootView" class="boot">
@@ -874,6 +882,11 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
   </div>
 </div>
 
+<div class="modal" id="notifPanel" hidden>
+  <div class="mhead"><b>Notifications</b><button id="notifClose" type="button">Close</button></div>
+  <div class="mbody" style="text-align:left" id="notifList"></div>
+</div>
+
 <div class="modal" id="privacy" hidden>
   <div class="mhead"><b>Privacy notice</b><button id="privClose" type="button">Close</button></div>
   <div class="mbody" style="text-align:left">
@@ -1214,6 +1227,7 @@ function enter(p,unverified){
   else showSection(["home","work","track","dash"].indexOf(tab)>=0?tab:"home");
   updateRunUI();updateGpsBar();
   maybeOnboard();
+  updateBell();
   setTimeout(function(){checkOnOpen();ensureGoogleMaps();},1500);   // check the location and load the map early, so Start is quick
   if(unverified){connected=false;setStatus();verifySession(0);}
   else flush().then(pull).then(loadStats);
@@ -1518,6 +1532,7 @@ function handleBack(atRoot,rearm){
   if(dlgCb){var dcb=dlgCb;dlgCb=null;$("dlg").hidden=true;if(dcb.no)setTimeout(dcb.no,0);rearm();return;}
   if(!$("confirm").hidden){hideConfirm();rearm();return;}
   if(!$("onboard").hidden){rearm();return;}                                  // the welcome steps ignore Back
+  if(!$("notifPanel").hidden){hideNotif();rearm();return;}
   if(!$("privacy").hidden){hidePrivacy();rearm();return;}
   if(!$("postModal").hidden){hidePost();rearm();return;}
   if(!$("runFull").hidden){hideRunFull();rearm();return;}                   // Back minimizes the full-screen timer
@@ -3204,17 +3219,59 @@ function sampleSteps(){
 }
 setInterval(function(){if(gpsTrack&&gpsTrack.status==="running")sampleSteps();},2000);
 
+var REMINDERS=["Rise and move! Your workout is waiting.", "Good morning! Start your workout now.", "Small steps count. Lace up and go!", "Your future self says: train today.", "Wake up, warm up, work out!", "One workout closer to your goal.", "Fresh morning, fresh energy. Let's move!", "Shoes on. Excuses off.", "Ten minutes is better than none.", "Show up today. That's the win.", "Your body is ready when you are.", "Start slow, but start.", "The morning is yours. Use it.", "Stretch, breathe, begin.", "A short walk can change your day.", "Today's effort is tomorrow's strength.", "Consistency beats intensity. Show up.", "Drink some water and get moving.", "Make yourself proud before breakfast.", "Don't wait for motivation. Move first.", "One rep, one step, one day.", "Your streak starts with today.", "The hardest part is getting started.", "Sunshine is calling. Step out!", "Move now, feel good later.", "Build the habit, one morning at a time.", "You don't need perfect. You need today.", "Bed is cosy, but goals are waiting.", "A little sweat, a lot of progress.", "Strong mornings make strong days.", "Keep the promise you made to yourself.", "Warm up well and enjoy the session.", "Your walk is waiting outside.", "Energy grows when you use it.", "Progress is built quietly. Begin.", "Wake your muscles. Say hello to the day.", "Today is a good day to train.", "Just begin. The rest will follow.", "Every workout counts, even the easy ones.", "Step out and clear your mind.", "Give your heart some happy exercise.", "Be better than yesterday, not perfect.", "Your health is worth this time.", "Roll out the mat. Let's go.", "Fit is built one day at a time.", "Start the day with a win.", "Move your body, lift your mood.", "No rush. Just keep going.", "Today's plan is ready. Are you?", "Breathe deep and take the first step.", "Discipline today, confidence tomorrow.", "A morning jog, a brighter day.", "Open the app and tick one off.", "Your legs want some action.", "Great things start with a warm up.", "Do it for your energy.", "Stronger is a daily choice.", "Turn the alarm into action.", "Fresh air, steady steps, clear head.", "You've got this. Start now.", "Small effort today, big change in time.", "Make movement your morning tea.", "Squats before scrolling!", "Walk first, messages later.", "Listen to your body and keep moving.", "Your goal remembers. So should you.", "Good habits love early mornings.", "Sweat a little, smile a lot.", "The road is quiet. Perfect for a run.", "Choose action over snooze.", "Today you train, tonight you rest well.", "Keep your rhythm going.", "Some days are slow. Still show up.", "A plank a day builds a strong core.", "Feet on the floor, mind on the goal.", "Your strength is still growing.", "Cycle, walk or run. Just move.", "Beat yesterday's version of you.", "Morning movement, all day momentum.", "It's your time. Take it.", "Little by little becomes a lot.", "Loosen up those shoulders and begin.", "Healthy starts here, this morning.", "One more day for the streak.", "Focus on the next step only.", "Your body thanks you in advance.", "Lace up. The world is waking too.", "Train kindly, train regularly.", "Nothing fancy. Just move today.", "Finish your workout, enjoy your day.", "Action first. Mood follows.", "Count your steps, not your excuses.", "A calm mind starts with a morning walk.", "Set the pace for your day.", "Rest days count. Workout days build.", "Push gently and stay steady.", "Your mat misses you.", "Get the blood flowing!", "The best session is the one you do.", "Hello champion, time to warm up.", "Invest twenty minutes in yourself.", "Start now and thank yourself later.", "New day, new chance to move.", "Keep going. Your goal is worth it."];
+function reminderFor(d){                       // same text and time for a date on every phone
+  var day=Math.floor(new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()/864e5),at=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+  at.setHours(6,(Math.imul(day,2654435761)>>>16)%30,0,0);
+  return {day:day,at:at,text:REMINDERS[day%REMINDERS.length]};
+}
+
+/* ---------- in-app notifications (bell with a red dot) ---------- */
+function notifState(){
+  var n=null;try{n=JSON.parse(localStorage.getItem(skey()+".notif")||"null");}catch(e){}
+  if(!n){var t=new Date();n={since:new Date(t.getFullYear(),t.getMonth(),t.getDate()).getTime(),read:0};saveNotif(n);}
+  return n;
+}
+function saveNotif(n){try{localStorage.setItem(skey()+".notif",JSON.stringify(n));}catch(e){}}
+function notifList(){                          // reminders already due, newest first, up to 14 days
+  var since=notifState().since,now=new Date(),out=[];
+  for(var i=0;i<14;i++){
+    var r=reminderFor(new Date(now.getFullYear(),now.getMonth(),now.getDate()-i));
+    if(r.at<=now&&r.at.getTime()>=since)out.push(r);
+  }
+  return out;
+}
+function updateBell(){
+  if(!loggedIn)return;
+  var read=notifState().read;
+  $("bellDot").hidden=!notifList().some(function(r){return r.at.getTime()>read;});
+}
+function openNotif(){
+  var n=notifState(),box=$("notifList"),list=notifList();box.innerHTML="";
+  if(!list.length)box.appendChild(el("div","hint","No notifications yet. Your morning workout reminder will show here."));
+  list.forEach(function(r){
+    var d=el("div","nitem"+(r.at.getTime()>n.read?" new":""),r.text);
+    d.appendChild(el("span","",r.at.toLocaleString([],{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})));
+    box.appendChild(d);
+  });
+  n.read=Date.now();saveNotif(n);updateBell();          // opening the list marks everything as read
+  $("notifPanel").hidden=false;pushNav("notif");
+}
+function hideNotif(){$("notifPanel").hidden=true;}
+$("bellBtn").onclick=openNotif;
+$("notifClose").onclick=function(){if(!backNav("notif"))hideNotif();};
+document.addEventListener("visibilitychange",function(){if(!document.hidden)updateBell();});
+setInterval(updateBell,60000);
+
 /* ---------- Android: workout reminder between 6 and 8 am ---------- */
 (function(){
   var N=CAP&&CAP.Plugins&&CAP.Plugins.LocalNotifications;if(!N)return;
-  var TEXT=["Rise and move! Your workout is waiting.", "Good morning! Start your workout now.", "Small steps count. Lace up and go!", "Your future self says: train today.", "Wake up, warm up, work out!", "One workout closer to your goal.", "Fresh morning, fresh energy. Let's move!", "Shoes on. Excuses off.", "Ten minutes is better than none.", "Show up today. That's the win.", "Your body is ready when you are.", "Start slow, but start.", "The morning is yours. Use it.", "Stretch, breathe, begin.", "A short walk can change your day.", "Today's effort is tomorrow's strength.", "Consistency beats intensity. Show up.", "Drink some water and get moving.", "Make yourself proud before breakfast.", "Don't wait for motivation. Move first.", "One rep, one step, one day.", "Your streak starts with today.", "The hardest part is getting started.", "Sunshine is calling. Step out!", "Move now, feel good later.", "Build the habit, one morning at a time.", "You don't need perfect. You need today.", "Bed is cosy, but goals are waiting.", "A little sweat, a lot of progress.", "Strong mornings make strong days.", "Keep the promise you made to yourself.", "Warm up well and enjoy the session.", "Your walk is waiting outside.", "Energy grows when you use it.", "Progress is built quietly. Begin.", "Wake your muscles. Say hello to the day.", "Today is a good day to train.", "Just begin. The rest will follow.", "Every workout counts, even the easy ones.", "Step out and clear your mind.", "Give your heart some happy exercise.", "Be better than yesterday, not perfect.", "Your health is worth this time.", "Roll out the mat. Let's go.", "Fit is built one day at a time.", "Start the day with a win.", "Move your body, lift your mood.", "No rush. Just keep going.", "Today's plan is ready. Are you?", "Breathe deep and take the first step.", "Discipline today, confidence tomorrow.", "A morning jog, a brighter day.", "Open the app and tick one off.", "Your legs want some action.", "Great things start with a warm up.", "Do it for your energy.", "Stronger is a daily choice.", "Turn the alarm into action.", "Fresh air, steady steps, clear head.", "You've got this. Start now.", "Small effort today, big change in time.", "Make movement your morning tea.", "Squats before scrolling!", "Walk first, messages later.", "Listen to your body and keep moving.", "Your goal remembers. So should you.", "Good habits love early mornings.", "Sweat a little, smile a lot.", "The road is quiet. Perfect for a run.", "Choose action over snooze.", "Today you train, tonight you rest well.", "Keep your rhythm going.", "Some days are slow. Still show up.", "A plank a day builds a strong core.", "Feet on the floor, mind on the goal.", "Your strength is still growing.", "Cycle, walk or run. Just move.", "Beat yesterday's version of you.", "Morning movement, all day momentum.", "It's your time. Take it.", "Little by little becomes a lot.", "Loosen up those shoulders and begin.", "Healthy starts here, this morning.", "One more day for the streak.", "Focus on the next step only.", "Your body thanks you in advance.", "Lace up. The world is waking too.", "Train kindly, train regularly.", "Nothing fancy. Just move today.", "Finish your workout, enjoy your day.", "Action first. Mood follows.", "Count your steps, not your excuses.", "A calm mind starts with a morning walk.", "Set the pace for your day.", "Rest days count. Workout days build.", "Push gently and stay steady.", "Your mat misses you.", "Get the blood flowing!", "The best session is the one you do.", "Hello champion, time to warm up.", "Invest twenty minutes in yourself.", "Start now and thank yourself later.", "New day, new chance to move.", "Keep going. Your goal is worth it."];
   N.requestPermissions().then(function(p){
     if(p.display!=="granted")return;
     var list=[],now=new Date();
     for(var i=0;i<30;i++){
-      var at=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i),day=Math.floor(at.getTime()/864e5),r=(Math.imul(day,2654435761)>>>16)%30;
-      at.setHours(6,r,0,0);                       // same "random" minute for a date, however often the app opens
-      if(at>now)list.push({id:7000+(day%1000),title:"SweatFitLog",body:TEXT[day%TEXT.length],schedule:{at:at,allowWhileIdle:true}});
+      var r=reminderFor(new Date(now.getFullYear(),now.getMonth(),now.getDate()+i));
+      if(r.at>now)list.push({id:7000+(r.day%1000),title:"SweatFitLog",body:r.text,schedule:{at:r.at,allowWhileIdle:true}});
     }
     return N.getPending().then(function(q){return q.notifications.length?N.cancel(q):null;}).then(function(){return N.schedule({notifications:list});});
   }).catch(function(){});
