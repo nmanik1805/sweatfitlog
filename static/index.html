@@ -319,6 +319,8 @@ body.has-nav.bar-r.bar-g{padding-bottom:calc(228px + env(safe-area-inset-bottom,
 .sline{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .spost{font-size:.72rem;padding:0 0 0 8px;flex:0 0 auto}
 .hrow2{padding:6px 0;border-top:1px solid var(--line);font-size:.8rem}
+.mapcredit{position:absolute;top:4px;left:4px;z-index:2;padding:1px 6px;border-radius:8px;background:rgba(255,255,255,.75);font-size:10px;line-height:14px}
+.mapcredit a{color:#333;text-decoration:none}
 </style>
 </head>
 <body>
@@ -1337,9 +1339,8 @@ function showLocationBlocked(retry){
 }
 function ensureLocation(cb){
   locState(function(st){
-    if(st==="granted"){cb(true);return;}
+    if(st==="granted"||(st!=="denied"&&locConsent())){cb(true);return;}   // already allowed once: never ask again
     if(st==="denied"){showLocationBlocked(function(){ensureLocation(cb);});cb(false);return;}
-    if(st==="unknown"&&locConsent()){cb(true);return;}
     askDialog({
       title:"Allow location access?",
       text:"SweatFitLog uses your location to draw your route and measure distance, pace and speed while you walk, run or cycle. Your route is saved to your account.\n\nNext, your phone will ask you to confirm. Choose \u201CWhile using the app\u201D, or \u201CAllow all the time\u201D in the Android app so tracking keeps going when the screen is off.",
@@ -2541,13 +2542,36 @@ function reverseGeocode(lat,lng){
       return parts.join(", ").slice(0,100);
     }).catch(function(){clearTimeout(t);return "";});
 }
+function placeName(lat,lng,cb){
+  reverseGeocode(lat,lng).then(function(name){cb(name||lat.toFixed(4)+", "+lng.toFixed(4));});
+}
+function nativeFix(BG,ok,fail){             // one position from the native GPS
+  var id=null,done=false,timer=setTimeout(function(){finish(null);},12000);
+  function finish(loc){
+    if(done)return;done=true;clearTimeout(timer);
+    if(id!==null)BG.removeWatcher({id:id});
+    if(loc)ok(loc);else fail();
+  }
+  BG.addWatcher({requestPermissions:true,stale:true,distanceFilter:0},function(loc,err){if(err)finish(null);else if(loc)finish(loc);})
+    .then(function(i){id=i;if(done)BG.removeWatcher({id:i});}).catch(function(){finish(null);});
+}
 function captureLocation(cb){
-  if(!navigator.geolocation){cb("");return;}
+  var BG=NATIVE_APP?nativeBG():null;
+  if(!BG&&!navigator.geolocation){cb("");return;}
   locState(function(st){
     if(st==="denied"||(st==="prompt"&&!locConsent())){cb("");return;}      // never pop up the browser's own box from here
+    if(BG){
+      if(gpsTrack){                          // recording: take the position from the watcher that is already running
+        var tries=0,poll=setInterval(function(){
+          if(liveFix){clearInterval(poll);placeName(liveFix.lat,liveFix.lng,cb);}
+          else if(++tries>30){clearInterval(poll);cb("");}
+        },1000);
+      }else if(locConsent())nativeFix(BG,function(l){placeName(l.latitude,l.longitude,cb);},function(){cb("");});
+      else cb("");
+      return;
+    }
     navigator.geolocation.getCurrentPosition(function(pos){
-      var lat=pos.coords.latitude,lng=pos.coords.longitude,plain=lat.toFixed(4)+", "+lng.toFixed(4);
-      reverseGeocode(lat,lng).then(function(name){cb(name||plain);});
+      placeName(pos.coords.latitude,pos.coords.longitude,cb);
     },function(){cb("");},{enableHighAccuracy:false,timeout:12000,maximumAge:60000});
   });
 }
@@ -2630,7 +2654,9 @@ function ll(p){return [p[1],p[0]];}       // our points are [lat,lng]; MapLibre 
 function newMap(id,center,zoom,onReady){
   var m=new maplibregl.Map({container:id,style:mapStyle(),center:center,zoom:zoom,maxZoom:19,attributionControl:false,dragRotate:false,pitchWithRotate:false});
   m.touchZoomRotate.disableRotation();
-  m.addControl(new maplibregl.AttributionControl({compact:true}),"top-left");
+  var credit=document.createElement("div");credit.className="mapcredit";
+  credit.innerHTML='<a href="https://openmaptiles.org/" target="_blank" rel="noopener">\u00A9 OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">\u00A9 OpenStreetMap</a>';
+  m.getContainer().appendChild(credit);
   if(!IS_TOUCH)m.addControl(new maplibregl.NavigationControl({showCompass:false}),"bottom-right");
   m.on("style.load",onReady);            // our layers must be added again after every style change
   return m;
@@ -2697,6 +2723,7 @@ function initLiveMap(){
   });
 }
 function locateMe(){
+  if(NATIVE_APP&&nativeBG()){if(liveFix)followTo(liveFix.lat,liveFix.lng);return;}
   if(!navigator.geolocation)return;
   navigator.geolocation.getCurrentPosition(function(pos){
     var c=pos.coords;
@@ -2746,7 +2773,7 @@ function startNativeWatch(BG){
   BG.addWatcher({
     backgroundTitle:"SweatFitLog is recording your "+noun,
     backgroundMessage:"Tap to return to your activity.",
-    requestPermissions:true,stale:false,distanceFilter:3
+    requestPermissions:true,stale:false,distanceFilter:0
   },function(loc,err){
     if(err){
       if(err.code==="NOT_AUTHORIZED"){setGpsPill("Location denied","bad");showLocationBlocked();}
@@ -2785,31 +2812,45 @@ function onGpsError(err){
   setGpsPill(msg,"bad");
   if(err.code===1)showLocationBlocked(function(){if(gpsTrack&&gpsTrack.status==="running")startGpsSensors();});
 }
+var GPS_NOISE={walking:3,running:5,cycling:9};   // m/s: how fast the true position may drift from the estimate
+function smoothFix(t,lat,lng,acc,ms,reset){        // weighted (Kalman) average: a precise fix counts more than a vague one
+  var k=t.kf,r=Math.max(3,acc);
+  if(reset||!k||ms-k.ms>30000)return t.kf={lat:lat,lng:lng,v:r*r,ms:ms};
+  var q=GPS_NOISE[t.type]||3;
+  k.v+=Math.max(0,(ms-k.ms)/1000)*q*q;k.ms=Math.max(k.ms,ms);
+  var g=k.v/(k.v+r*r);
+  k.lat+=g*(lat-k.lat);k.lng+=g*(lng-k.lng);k.v*=1-g;
+  return k;
+}
 function onGpsPosition(pos){
   var c=pos.coords,acc=Math.round(c.accuracy||999),ll={lat:c.latitude,lng:c.longitude};
-  setGpsPill("GPS \u00B1"+acc+"m",acc<=35?"ok":"");
-  showPosition(c.latitude,c.longitude,c.accuracy);followTo(c.latitude,c.longitude);
+  if(acc>500)setGpsPill("Turn on Precise location (\u00B1"+acc+"m)","bad");
+  else setGpsPill("GPS \u00B1"+acc+"m",acc<=20?"ok":"");
+  if(!gpsTrack||gpsTrack.status!=="running"||!gpsTrack.points.length){showPosition(c.latitude,c.longitude,c.accuracy);followTo(c.latitude,c.longitude);}
   if(!gpsTrack||gpsTrack.status!=="running")return;
-  // use only good fixes; if none has arrived for 20 s (tall buildings, trees), accept weaker ones
-  var lastT=gpsTrack.points.length?gpsTrack.points[gpsTrack.points.length-1][2]:0;
-  if(acc>(getElapsedSec(gpsTrack)-lastT>20?55:30))return;
-  var sec=getElapsedSecAt(gpsTrack,pos.timestamp),pts=gpsTrack.points;
-  if(pts.length&&sec<pts[pts.length-1][2])return;                                      // an older fix that arrived out of order
-  if(pts.length){
-    var prev=pts[pts.length-1],d=haversineM(prev[0],prev[1],c.latitude,c.longitude),dt=Math.max(0.5,sec-prev[2]),addDist=true;
-    if(gpsTrack.reanchor){addDist=false;gpsTrack.reanchor=false;gpsTrack.spikes=0;}     // first fix after Resume: you may have moved while paused, so start a new segment
-    else{
-      // standing still makes the position wander: ignore moves that are small compared with the GPS error
-      if(d<Math.max(4,Math.min(acc,gpsTrack.lastAcc||acc)*0.4))return;
-      if(d/dt>ACT_CFG[gpsTrack.type].maxMs){                                           // ignore a few bad fixes, but 5 in a row means you really are somewhere else
-        gpsTrack.spikes=(gpsTrack.spikes||0)+1;
-        if(gpsTrack.spikes<5)return;
-        addDist=false;gpsTrack.spikes=0;
-      }else gpsTrack.spikes=0;
+  // use only good fixes; the longer none arrives (tall buildings, trees), the weaker a fix we accept
+  var lastT=gpsTrack.points.length?gpsTrack.points[gpsTrack.points.length-1][2]:0,waited=getElapsedSec(gpsTrack)-lastT;
+  if(acc>(waited>30?55:(waited>12?35:20)))return;
+  var sec=getElapsedSecAt(gpsTrack,pos.timestamp),pts=gpsTrack.points,prev=pts[pts.length-1],ms=pos.timestamp||Date.now();
+  if(prev&&sec<prev[2])return;                                      // an older fix that arrived out of order
+  var reset=!prev||!!gpsTrack.reanchor,addDist=!reset;               // after Resume you may have moved: start a new segment
+  if(!reset){
+    if(haversineM(prev[0],prev[1],c.latitude,c.longitude)/Math.max(0.5,sec-prev[2])>ACT_CFG[gpsTrack.type].maxMs){   // ignore a few bad fixes, but 5 in a row means you really are somewhere else
+      gpsTrack.spikes=(gpsTrack.spikes||0)+1;
+      if(gpsTrack.spikes<5)return;
+      reset=true;addDist=false;
     }
+  }
+  gpsTrack.spikes=0;gpsTrack.reanchor=false;
+  var f=smoothFix(gpsTrack,c.latitude,c.longitude,acc,ms,reset);
+  showPosition(f.lat,f.lng,c.accuracy);followTo(f.lat,f.lng);
+  if(!reset){
+    var d=haversineM(prev[0],prev[1],f.lat,f.lng);
+    // standing still makes the position wander: ignore moves that are small compared with the GPS error
+    if(d<Math.max(4,Math.min(acc,gpsTrack.lastAcc||acc)*0.4))return;
     if(addDist)gpsTrack.distance_m+=d;
   }
-  var pt=[+c.latitude.toFixed(6),+c.longitude.toFixed(6),sec];
+  var pt=[+f.lat.toFixed(6),+f.lng.toFixed(6),sec];
   if(c.altitude!==null&&isFinite(c.altitude)&&(c.altitudeAccuracy==null||c.altitudeAccuracy<=30)){
     pt.push(+c.altitude.toFixed(1));
     if(gpsTrack.lastAlt!==null&&c.altitude-gpsTrack.lastAlt>=3){gpsTrack.elev_m+=(c.altitude-gpsTrack.lastAlt);gpsTrack.lastAlt=c.altitude;}
@@ -2886,7 +2927,7 @@ function updateGpsBar(){
 function startGpsActivity(){
   var id=newId();
   gpsTrack={id:id,type:selAct,startIso:new Date().toISOString(),date:todayLocal(),activeMs:0,segStartMs:Date.now(),status:"running",distance_m:0,elev_m:0,lastAlt:null,points:[],location:"",locFail:false};
-  liveFollow=true;mapZoomed=false;$("btnRecenter").classList.add("on");$("trkSaveBox").hidden=true;
+  liveFollow=true;mapZoomed=false;liveFix=null;$("btnRecenter").classList.add("on");$("trkSaveBox").hidden=true;
   saveLiveTrack();updateTrackControls();
   initLiveMap().then(function(){syncLiveMapPath();});     // the map is only created now, when the activity starts
   startGpsSensors();
@@ -3150,10 +3191,11 @@ function sampleSteps(){
   if(!S||!t||!isFoot(t.type))return;
   S.read().then(function(r){
     if(gpsTrack!==t||!(r.count>=0))return;
+    var before=t.steps;
     if(t.steps==null)t.steps=0;
     else if(t.stepLive&&r.count>=t.stepBase)t.steps+=r.count-t.stepBase;
     t.stepBase=r.count;t.stepLive=t.status==="running";
-    saveLiveTrack();updateLiveMetrics();
+    if(t.steps!==before){saveLiveTrack();updateLiveMetrics();}   // write to storage only when something changed
   }).catch(function(){});              // no sensor or permission: the distance estimate is used
 }
 setInterval(function(){if(gpsTrack&&gpsTrack.status==="running")sampleSteps();},2000);
@@ -3504,6 +3546,7 @@ function startRecordedExercise(){
 $("signupFields").innerHTML=fieldsHTML("s_");
 $("profFields").innerHTML=fieldsHTML("p_");
 initFeatures();
+setTimeout(function(){(window.requestIdleCallback||setTimeout)(function(){ensureMapLib();});},3000);   // load the map code early so Start is quick
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(function(){});}
 boot();
 

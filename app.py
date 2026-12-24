@@ -1,4 +1,5 @@
 import csv
+import gzip
 import hmac
 import io
 import math
@@ -316,6 +317,44 @@ CSP = "; ".join([
     "img-src 'self' data: blob: https://tiles.openfreemap.org", "font-src 'self' data:",
     "connect-src 'self' https://tiles.openfreemap.org https://nominatim.openstreetmap.org",
     "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"])
+
+
+COMPRESSIBLE = {"text/html", "text/css", "text/csv", "text/javascript", "application/javascript",
+                "application/json", "application/manifest+json", "image/svg+xml"}
+_gzip_cache = {}  # static files are compressed once, then reused
+
+
+@app.after_request
+def compress(resp):
+    """Send text files gzipped (much smaller downloads) and let the phone keep files that rarely change."""
+    path = request.path
+    if resp.status_code in (200, 304) and path.startswith(("/static/vendor/", "/static/exercises/")):
+        resp.headers["Cache-Control"] = "public, max-age=604800"
+    if resp.status_code != 200 or resp.mimetype not in COMPRESSIBLE or "Content-Encoding" in resp.headers:
+        return resp
+    resp.vary.add("Accept-Encoding")
+    if request.method != "GET" or not request.accept_encodings["gzip"]:
+        return resp
+    etag = resp.get_etag()[0]
+    key = (path, etag) if etag and not path.startswith("/api/") else None
+    packed = _gzip_cache.get(key) if key else None
+    if packed is None:
+        resp.direct_passthrough = False
+        data = resp.get_data()
+        if len(data) < 1024:
+            return resp
+        packed = gzip.compress(data, 6)
+        if key and len(_gzip_cache) < 50:
+            _gzip_cache[key] = packed
+    else:
+        resp.close()
+        resp.direct_passthrough = False
+    resp.set_data(packed)
+    resp.headers["Content-Encoding"] = "gzip"
+    resp.headers.pop("Accept-Ranges", None)
+    if etag:
+        resp.set_etag(etag, weak=True)
+    return resp
 
 
 @app.after_request
