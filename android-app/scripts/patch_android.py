@@ -91,6 +91,26 @@ try:
 except Exception as e:  # the app still builds with the default icon
     print("Icon step skipped:", e)
 
+# ---- notification (status bar) icon: Android uses only the shape, so it must be white on a transparent background.
+# A full colour launcher icon shows there as a white box.
+try:
+    from PIL import Image
+    mark = Image.open(os.path.join(ROOT, "..", "branding", "notification-icon.png")).convert("RGBA")
+    res = os.path.join(AND, "res")
+    for d, px in {"mdpi": 24, "hdpi": 36, "xhdpi": 48, "xxhdpi": 72, "xxxhdpi": 96}.items():
+        folder = os.path.join(res, f"drawable-{d}")
+        os.makedirs(folder, exist_ok=True)
+        mark.resize((px, px), Image.LANCZOS).save(os.path.join(folder, "ic_stat_sfl.png"))
+    os.makedirs(os.path.join(res, "values"), exist_ok=True)
+    open(os.path.join(res, "values", "sfl_notification.xml"), "w", encoding="utf-8").write(
+        '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+        '    <string name="capacitor_background_geolocation_notification_icon">drawable/ic_stat_sfl</string>\n'
+        '    <string name="capacitor_background_geolocation_notification_color">#2E9E5B</string>\n'
+        '</resources>\n')
+    print("Notification icon written.")
+except Exception as e:
+    sys.exit("Notification icon step failed: %s" % e)
+
 # ---- keep the login: Android only writes web-view cookies to disk on a timer, so a quickly closed app can lose them.
 # Flush them whenever the app is paused or stopped.
 try:

@@ -13,6 +13,8 @@ const config = {
   webDir: "www",
   server: { url, allowNavigation: [host], androidScheme: "https" },
   android: { appendUserAgent: "SweatFitLogApp", allowMixedContent: false },
+  // status bar icon for the workout reminder (created by patch_android.py)
+  plugins: { LocalNotifications: { smallIcon: "ic_stat_sfl", iconColor: "#2E9E5B" } },
 };
 fs.writeFileSync("capacitor.config.json", JSON.stringify(config, null, 2) + "\n");
 console.log("capacitor.config.json written for " + url);
