@@ -2610,6 +2610,13 @@ function checkOnOpen(){                       // when the app opens or comes bac
 function captureLocation(cb){
   locState(function(st){
     if(st==="denied"||(st!=="granted"&&!locConsent())){cb("");return;}      // never pop up a permission box from here
+    if(NATIVE_APP&&gpsTrack){
+      var tries=0,poll=setInterval(function(){
+        if(liveFix){clearInterval(poll);placeName(liveFix.lat,liveFix.lng,cb);}
+        else if(++tries>20){clearInterval(poll);cb("");}
+      },1000);
+      return;
+    }
     checkLocation(function(f){if(f)placeName(f.lat,f.lng,cb);else cb("");});
   });
 }
@@ -2701,7 +2708,7 @@ function updateMapTheme(){
   if(liveMap)liveMap.setOptions({styles:st});
   if(detailMap)detailMap.setOptions({styles:st});
 }
-var mapZoomed=false,liveFix=null;
+var mapZoomed=false,liveFix=null,lastDraw=0;
 function showPosition(lat,lng,acc){
   liveFix={lat:lat,lng:lng,acc:acc||15};
   if(!liveMap||!liveMarker)return;
@@ -2712,6 +2719,7 @@ function showPosition(lat,lng,acc){
 function followTo(lat,lng){
   if(!liveFollow||!liveMap)return;
   if(!mapZoomed){liveMap.setCenter({lat:lat,lng:lng});liveMap.setZoom(18);mapZoomed=true;}
+  else if(NATIVE_APP)liveMap.setCenter({lat:lat,lng:lng});
   else liveMap.panTo({lat:lat,lng:lng});
 }
 function initLiveMap(){
@@ -2742,6 +2750,7 @@ function initLiveMap(){
   });
 }
 function locateMe(){
+  if(NATIVE_APP&&gpsTrack){if(liveFix)followTo(liveFix.lat,liveFix.lng);return;}
   checkLocation(function(f){
     if(!f||(gpsTrack&&gpsTrack.points.length))return;
     showPosition(f.lat,f.lng,f.acc);followTo(f.lat,f.lng);
@@ -2788,7 +2797,7 @@ function startNativeWatch(BG){
   BG.addWatcher({
     backgroundTitle:"SweatFitLog is recording your "+noun,
     backgroundMessage:"Tap to return to your activity.",
-    requestPermissions:true,stale:false,distanceFilter:0
+    requestPermissions:true,stale:false,distanceFilter:2    // only report real movement: less work for the phone
   },function(loc,err){
     if(err){
       if(err.code==="NOT_AUTHORIZED"){setGpsPill("Location denied","bad");showLocationBlocked();}
@@ -2858,7 +2867,9 @@ function onGpsPosition(pos){
   }
   gpsTrack.spikes=0;gpsTrack.reanchor=false;
   var f=smoothFix(gpsTrack,c.latitude,c.longitude,acc,ms,reset);
-  showPosition(f.lat,f.lng,c.accuracy);followTo(f.lat,f.lng);
+  liveFix={lat:f.lat,lng:f.lng,acc:acc};
+  var draw=!NATIVE_APP||(!document.hidden&&Date.now()-lastDraw>=3000);
+  if(draw){lastDraw=Date.now();showPosition(f.lat,f.lng,c.accuracy);followTo(f.lat,f.lng);}
   if(!reset){
     var d=haversineM(prev[0],prev[1],f.lat,f.lng);
     // standing still makes the position wander: ignore moves that are small compared with the GPS error
@@ -2874,7 +2885,8 @@ function onGpsPosition(pos){
   pts.push(pt);gpsTrack.lastAcc=acc;
   if(pts.length===1)rememberAllowed();
   if(pts.length%5===0)saveLiveTrack();
-  syncLiveMapPath();updateLiveMetrics();
+  if(draw)syncLiveMapPath();
+  updateLiveMetrics();
   if(!$("trackMapFallback").hidden)showMapFallback("trackMapFallback","Recording GPS route offline / without map key...",pts,ACT_CFG[gpsTrack.type].color);
 }
 function updateLiveMetrics(){
