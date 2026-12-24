@@ -2667,9 +2667,11 @@ function routeSVG(pts,color,w,h){
   if(!pts||pts.length<2)return '<svg viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'"><text x="50%" y="54%" text-anchor="middle" fill="var(--muted)" font-size="10">GPS</text></svg>';
   var minLa=90,maxLa=-90,minLn=180,maxLn=-180;
   pts.forEach(function(p){if(p[0]<minLa)minLa=p[0];if(p[0]>maxLa)maxLa=p[0];if(p[1]<minLn)minLn=p[1];if(p[1]>maxLn)maxLn=p[1];});
-  var pad=6,spanLa=Math.max(maxLa-minLa,0.0004),spanLn=Math.max(maxLn-minLn,0.0004);
+  // same scale in both directions, so the route has the same shape as on the map
+  var pad=6,kx=Math.cos((minLa+maxLa)/2*Math.PI/180),spanLa=Math.max(maxLa-minLa,0.0004),spanX=Math.max((maxLn-minLn)*kx,0.0004);
+  var scale=Math.min((w-2*pad)/spanX,(h-2*pad)/spanLa),cx=(minLn+maxLn)/2,cy=(minLa+maxLa)/2;
   var d=pts.map(function(p,idx){
-    var x=pad+(p[1]-minLn)/spanLn*(w-2*pad),y=h-pad-(p[0]-minLa)/spanLa*(h-2*pad);
+    var x=w/2+(p[1]-cx)*kx*scale,y=h/2-(p[0]-cy)*scale;
     return (idx?"L":"M")+x.toFixed(1)+","+y.toFixed(1);
   }).join(" ");
   return '<svg viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'"><path d="'+d+'" fill="none" stroke="'+(color||"#3fb950")+'" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -2993,7 +2995,7 @@ function openSaveGps(){
 function confirmSaveGps(){
   if(!gpsTrack)return;
   var sec=getElapsedSec(gpsTrack),dist=Math.round(gpsTrack.distance_m*10)/10,km=dist/1000;
-  var preview=downsamplePts(gpsTrack.points,28).map(function(p){return [p[0],p[1]];});
+  var preview=downsamplePts(gpsTrack.points,200).map(function(p){return [p[0],p[1]];});
   var summary={
     id:gpsTrack.id,type:gpsTrack.type,title:($("trkTitle").value.trim()||ACT_CFG[gpsTrack.type].label),
     notes:$("trkNotes").value.trim(),start:gpsTrack.startIso,end:new Date().toISOString(),date:gpsTrack.date,

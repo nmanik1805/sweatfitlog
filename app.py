@@ -1045,6 +1045,13 @@ def downsample_points(pts, limit):
     return [pts[round(i * step)] for i in range(limit)]
 
 
+PREVIEW_POINTS = 200   # enough to keep the shape of a route with many laps
+
+
+def preview_points(pts):
+    return [[p[0], p[1]] for p in downsample_points(pts, PREVIEW_POINTS)]
+
+
 def clean_gps_points(raw):
     if not isinstance(raw, list):
         return []
@@ -1137,7 +1144,7 @@ def add_activity():
     cals = to_num(data.get("calories"), 0, 20000) or 0.0
     elev = to_num(data.get("elevation_gain_m"), 0, 15000) or 0.0
     pts = clean_gps_points(data.get("points", []))
-    preview = [[p[0], p[1]] for p in downsample_points(pts, 28)]
+    preview = preview_points(pts)
     km = dist_m / 1000.0
     avg_speed = round(km / (secs / 3600.0), 2) if km > 0 and secs > 0 else 0.0
     avg_pace = round(secs / km, 1) if km >= 0.02 and secs > 0 else None
@@ -1192,8 +1199,13 @@ def list_activities():
     u = current_user()
     if not u:
         return unauthorized()
-    cursor = gps_activities.find({"user": u["profile_id"]}, {"points": 0}).sort("start", -1).limit(500)
-    return jsonify({"activities": [gps_summary(x) for x in cursor]})
+    docs = list(gps_activities.find({"user": u["profile_id"]}, {"points": 0}).sort("start", -1).limit(500))
+    for x in docs:   # routes saved earlier kept only 28 preview points: rebuild them once from the full route
+        if len(x.get("preview", [])) == 28 and x.get("point_count", 0) > 28:
+            full = gps_activities.find_one({"_id": x["_id"]}, {"points": 1})
+            x["preview"] = preview_points(full.get("points", []))
+            gps_activities.update_one({"_id": x["_id"]}, {"$set": {"preview": x["preview"]}})
+    return jsonify({"activities": [gps_summary(x) for x in docs]})
 
 
 @app.get("/api/activities/<aid>")
