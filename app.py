@@ -313,6 +313,15 @@ def unauthorized():
     return {"error": "unauthorized"}, 401
 
 
+# Scripts, styles and the map library come only from this site; the browser may contact only the two map services.
+# 'unsafe-inline' is needed because the app's own script and styles are inside index.html.
+CSP = "; ".join([
+    "default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https://tiles.openfreemap.org", "font-src 'self' data:",
+    "connect-src 'self' https://tiles.openfreemap.org https://nominatim.openstreetmap.org",
+    "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"])
+
+
 COMPRESSIBLE = {"text/html", "text/css", "text/csv", "text/javascript", "application/javascript",
                 "application/json", "application/manifest+json", "image/svg+xml"}
 _gzip_cache = {}  # static files are compressed once, then reused
@@ -357,7 +366,7 @@ def security_headers(resp):
     resp.headers.setdefault("X-Frame-Options", "DENY")
     resp.headers.setdefault("Permissions-Policy", "geolocation=(self), camera=(), microphone=()")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    resp.headers.setdefault("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'self'")
+    resp.headers.setdefault("Content-Security-Policy", CSP)
     if request.is_secure or os.environ.get("RENDER"):
         resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     return resp
@@ -1527,7 +1536,7 @@ PRIVACY_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <h2>What we collect</h2><p>Your name, email, mobile number, date of birth, gender, height, weight, goal weight, goal, diet, activity level and notes. Your workout ticks and workout days, exercise timings, GPS routes you choose to track (with distance and time), posts you create, weight and body measurements, and the date you last opened the app. On Android, with your permission, the phone step sensor counts steps during walks and runs. Otherwise steps are estimated. Calories are estimates.</p>
 <h2>Why</h2><p>To run your account, record your workouts and show your progress. We do not sell your data or use it for advertising.</p>
 <h2>Location</h2><p>Your location is used only while you record a walk, run or ride. On Android, recording can continue with the screen off and shows a notification while it does.</p>
-<h2>Sharing and third parties</h2><p>Data is stored in the database and hosting services used to run the app. When a map is shown, Google Maps receives your IP address and the area you view. To name the place where an activity or exercise starts, your coordinates are sent to OpenStreetMap (Nominatim). A post is private unless you choose to share it by link. Anyone with that link can see your first name, the title, caption and summary; the first and last 200 m of the route are hidden.</p>
+<h2>Sharing and third parties</h2><p>Data is stored in the database and hosting services used to run the app. When a map is shown, it is loaded from OpenFreeMap, which receives your IP address and the area you view. To name the place where an activity or exercise starts, your coordinates are sent to OpenStreetMap (Nominatim). A post is private unless you choose to share it by link. Anyone with that link can see your first name, the title, caption and summary; the first and last 200 m of the route are hidden.</p>
 <h2>Security</h2><p>Passwords are stored as hashes, never as plain text.</p>
 <h2>Retention, download and deletion</h2><p>We keep your data while your account exists. In Profile you can download your data (CSV) or delete your account and its data. You can also email us to ask for access, correction or deletion.</p>
 <h2>Not medical advice</h2><p>SweatFitLog is a general fitness tracker. Talk to a doctor before starting an exercise or weight loss plan.</p>
