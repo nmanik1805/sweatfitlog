@@ -1994,22 +1994,31 @@ function shareCanvas(cv,name,title,download){
   cv.toBlob(function(blob){
     if(!blob){toast("Could not create the image on this device.");return;}
     var file=null;
-    try{file=new File([blob],name,{type:"image/png"});}catch(e){}
+    try{file=new File([blob],name,{type:"image/jpeg"});}catch(e){}
     function save(){
       var a=document.createElement("a"),url=URL.createObjectURL(blob);a.href=url;a.download=name;
       document.body.appendChild(a);a.click();a.remove();setTimeout(function(){try{URL.revokeObjectURL(url);}catch(e){}},5000);
       toast("Image downloaded. Find it in your downloads or gallery.");
     }
-    if(NATIVE_APP){shareNativeImage(blob,name,title,save);return;}      // the iPhone / Android app: use the phone's own share sheet
+    if(NATIVE_APP){                       // the iPhone / Android app
+      var share=function(){shareNativeImage(blob,name,title,save);},G=download?nativePlugin("GallerySaver"):null;
+      if(!G){share();return;}            // Share button, or an older app without the saver
+      var rd=new FileReader();rd.onerror=share;
+      rd.onload=function(){
+        new Promise(function(res){res(G.save({name:name,data:String(rd.result).split(",")[1]}));})
+          .then(function(){toast("Saved to your gallery (Pictures/SweatFitLog).");},share);
+      };
+      rd.readAsDataURL(blob);return;
+    }
     if(!download&&file&&navigator.canShare&&navigator.canShare({files:[file]})){
       navigator.share({files:[file],title:title}).catch(function(err){if(!err||err.name!=="AbortError")save();});
     }else save();
-  },"image/png");
+  },"image/jpeg",0.92);
 }
 function shareImage(download){
   var cv;
   try{cv=makeShareCard($("shareWeight").checked,shareMode);}catch(e){toast("Could not create the image on this device.");return;}
-  shareCanvas(cv,"sweatfitlog-"+(shareMode==="day"?"today":"week")+".png","My SweatFitLog progress",download);
+  shareCanvas(cv,"sweatfitlog-"+(shareMode==="day"?"today":"week")+".jpg","My SweatFitLog progress",download);
 }
 
 /* ---- activity image: place, route map and numbers (like a Strava story) ---- */
@@ -2088,18 +2097,19 @@ function fullAct(a){
 }
 function shareActivityImage(a,download){
   toast("Preparing image...");
-  fullAct(a).then(function(f){
+  var quick=new Promise(function(res){setTimeout(function(){res(a);},1500);});   // slow server: use the saved outline
+  Promise.race([fullAct(a),quick]).then(function(f){
     var cv;
     try{cv=activityImage({kind:"gps",icon:ACT_ICON[f.type],type:f.type,title:f.title,sub:fmtDate(f.date)+" \u00B7 "+fmtTime(f.start),location:f.location||"",points:f.points||f.preview||[],rows:gpsRows(f)});}
     catch(e){toast("Could not create the image on this device.");return;}
-    shareCanvas(cv,"sweatfitlog-"+f.date+"-"+f.type+".png",f.title,download);
+    shareCanvas(cv,"sweatfitlog-"+f.date+"-"+f.type+".jpg",f.title,download);
   });
 }
 function shareSessionImage(s,download){
   var cv;
   try{cv=activityImage({kind:"ex",icon:exIcon(s.name||""),title:s.name||"Workout",name:s.name,sub:fmtDate(s.date)+(s.start?" \u00B7 "+fmtTime(s.start):""),location:s.location||"",big:fmtDur(s.seconds||0),rows:[["Time",fmtDur(s.seconds||0)],["Calories",exCalories(s.name||"",s.seconds||0)+" kcal"]]});}
   catch(e){toast("Could not create the image on this device.");return;}
-  shareCanvas(cv,"sweatfitlog-"+s.date+"-workout.png",s.name||"Workout",download);
+  shareCanvas(cv,"sweatfitlog-"+s.date+"-workout.jpg",s.name||"Workout",download);
 }
 $("shareBtn").onclick=function(){shareImage(false);};
 $("downloadBtn").onclick=function(){shareImage(true);};
@@ -2696,13 +2706,13 @@ function showMapFallback(id,msg,pts,color){
 }
 function mapStyle(){return "https://tiles.openfreemap.org/styles/"+(mapTypeIdx===0&&isDarkUI()?"dark":MAP_TYPES[mapTypeIdx][0]);}
 function ll(p){return [p[1],p[0]];}       // our points are [lat,lng]; MapLibre wants [lng,lat]
-function newMap(id,center,zoom,onReady){
-  var m=new maplibregl.Map({container:id,style:mapStyle(),center:center,zoom:zoom,maxZoom:19,attributionControl:false,dragRotate:false,pitchWithRotate:false});
-  m.touchZoomRotate.disableRotation();
+function newMap(id,center,zoom,onReady,frozen){
+  var m=new maplibregl.Map({container:id,style:mapStyle(),center:center,zoom:zoom,maxZoom:19,attributionControl:false,dragRotate:false,pitchWithRotate:false,interactive:!frozen});
+  if(!frozen)m.touchZoomRotate.disableRotation();
   var credit=document.createElement("div");credit.className="mapcredit";
   credit.innerHTML='<a href="https://openmaptiles.org/" target="_blank" rel="noopener">\u00A9 OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">\u00A9 OpenStreetMap</a>';
   m.getContainer().appendChild(credit);
-  if(!IS_TOUCH)m.addControl(new maplibregl.NavigationControl({showCompass:false}),"bottom-right");
+  if(!IS_TOUCH&&!frozen)m.addControl(new maplibregl.NavigationControl({showCompass:false}),"bottom-right");
   m.on("style.load",onReady);            // our layers must be added again after every style change
   return m;
 }
@@ -2823,7 +2833,7 @@ function startNativeWatch(BG){
   addWatcher(BG,{
     backgroundTitle:"SweatFitLog is recording your "+noun,
     backgroundMessage:"Tap to return to your activity.",
-    requestPermissions:true,stale:false,distanceFilter:2    // only report real movement: less work for the phone
+    requestPermissions:true,stale:false,distanceFilter:0
   },function(loc,err){
     if(err){
       if(err.code==="NOT_AUTHORIZED"){setGpsPill("Location denied","bad");showLocationBlocked();}
@@ -2894,7 +2904,7 @@ function onGpsPosition(pos){
   gpsTrack.spikes=0;gpsTrack.reanchor=false;
   var f=smoothFix(gpsTrack,c.latitude,c.longitude,acc,ms,reset);
   liveFix={lat:f.lat,lng:f.lng,acc:acc};
-  var draw=!NATIVE_APP||(!document.hidden&&Date.now()-lastDraw>=3000);
+  var draw=!NATIVE_APP||(!document.hidden&&Date.now()-lastDraw>=900);
   if(draw){lastDraw=Date.now();showPosition(f.lat,f.lng,c.accuracy);followTo(f.lat,f.lng);}
   if(!reset){
     var d=haversineM(prev[0],prev[1],f.lat,f.lng);
@@ -3147,7 +3157,7 @@ function drawDetailRoute(act){
     path.forEach(function(p){bounds.extend(p);});
     detailRoute={path:path.length>1?path:[path[0],path[0]],color:cfg.color};
     if(!detailMap){
-      try{detailMap=newMap("routeModalMap",path[0],15,draw);}
+      try{detailMap=newMap("routeModalMap",path[0],15,draw,true);}
       catch(e){showMapFallback("routeModalFallback","This device cannot draw the map.",pts,cfg.color);return;}
     }else{detailMap.resize();draw();}
     detailMarkers.forEach(function(m){m.remove();});detailMarkers=[];
@@ -3349,7 +3359,7 @@ function sharePost(p){      // sharing always sends a picture, not a link
   if(p.kind==="activity"){var a=acts.list.filter(function(x){return x.id===p.ref;})[0]||actFromPost(p);shareActivityImage(a);return;}
   if(p.kind==="session"){var s=p.snapshot||{};shareSessionImage({name:s.name||p.title,seconds:s.seconds,start:s.start,date:p.date,location:s.location});return;}
   var cv;try{cv=makeShareCard(false,"day",p.date);}catch(e){toast("Could not create the image on this device.");return;}
-  shareCanvas(cv,"sweatfitlog-"+p.date+".png","My SweatFitLog day",false);
+  shareCanvas(cv,"sweatfitlog-"+p.date+".jpg","My SweatFitLog day",false);
 }
 
 /* ---------- post composer ---------- */
@@ -3562,12 +3572,12 @@ $("hmShare").onclick=function(){setShareMode("day");shareImage(false);};
 function updateRmPost(a){
   var p=postFor("activity",a.id),btn=$("rmPost");
   if(queuedFor("activity",a.id)){btn.textContent="Posting when online...";btn.disabled=true;return;}
-  btn.disabled=false;btn.textContent=p?(p.visibility==="link"?"Share post":"Edit post"):"Post to feed";
+  btn.disabled=false;btn.textContent=p?"Edit post":"Post to feed";
 }
 $("rmPost").onclick=function(){
   var a=activeDetailAct;if(!a)return;
   var p=postFor("activity",a.id);
-  if(p){if(p.visibility==="link")sharePost(p);else openPostComposer({post:p,kind:"activity"});}
+  if(p)openPostComposer({post:p,kind:"activity"});
   else openPostComposer({kind:"activity",ref:a.id,title:a.title,caption:a.notes,summary:actSummary(a)});
 };
 

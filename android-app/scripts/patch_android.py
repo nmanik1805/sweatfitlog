@@ -129,6 +129,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(android.os.Bundle state) {
         registerPlugin(StepSensorPlugin.class);
+        registerPlugin(GallerySaverPlugin.class);
         super.onCreate(state);
     }
 
@@ -210,6 +211,45 @@ public class StepSensorPlugin extends Plugin implements SensorEventListener {
 }
 """
         open(os.path.join(os.path.dirname(path), "StepSensorPlugin.java"), "w", encoding="utf-8").write(pkg + java)
+        gallery = """
+
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.MediaStore;
+import android.util.Base64;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.OutputStream;
+
+@CapacitorPlugin(name = "GallerySaver")
+public class GallerySaverPlugin extends Plugin {
+    @PluginMethod
+    public void save(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 29) { call.reject("Use the share sheet"); return; }
+        ContentResolver cr = getContext().getContentResolver();
+        Uri uri = null;
+        try {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Images.Media.DISPLAY_NAME, call.getString("name", "sweatfitlog.jpg"));
+            v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+            v.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/SweatFitLog");
+            uri = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+            try (OutputStream out = cr.openOutputStream(uri)) {
+                out.write(Base64.decode(call.getString("data"), Base64.DEFAULT));
+            }
+            call.resolve();
+        } catch (Exception e) {
+            if (uri != null) cr.delete(uri, null, null);
+            call.reject("Could not save the image");
+        }
+    }
+}
+"""
+        open(os.path.join(os.path.dirname(path), "GallerySaverPlugin.java"), "w", encoding="utf-8").write(pkg + gallery)
         print("Login cookie flush added to MainActivity.")
     else:
         print("MainActivity.java not found: cookie flush skipped.")
