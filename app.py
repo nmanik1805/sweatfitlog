@@ -1576,7 +1576,7 @@ def public_post(token):
 
 # ---------------- public privacy policy (linked from app store listings) ----------------
 def support_email():
-    return os.environ.get("SUPPORT_EMAIL", "").strip() or "nmanik1805@gmail.com"
+    return os.environ.get("SUPPORT_EMAIL", "").strip() or "sweatfitlog@gmail.com"
 
 
 @app.get("/api/support")
