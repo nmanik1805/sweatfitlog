@@ -1013,7 +1013,18 @@ def client_config():
     return jsonify({"google_maps_api_key": GOOGLE_MAPS_API_KEY})
 
 
-GPS_TYPES = {"walking", "running", "cycling"}
+GPS_TYPES = {
+    "running", "trail_run", "walking", "hike", "wheelchair", "cycling",
+    "mtb", "gravel", "ebike", "emtb", "handcycle", "velomobile",
+    "weight_training", "workout", "hybrid_racing", "hiit", "crossfit", "physiotherapy",
+    "tennis", "padel", "pickleball", "racquetball", "squash", "badminton",
+    "table_tennis", "swim", "surf", "sup", "windsurf", "kitesurf",
+    "kayak", "rowing", "canoe", "sailing", "ice_skate", "alpine_ski",
+    "nordic_ski", "skate_nordic_ski", "classic_nordic_ski", "backcountry_ski", "snowboard", "snowshoe",
+    "football", "basketball", "volleyball", "cricket", "inline_skate", "roller_ski",
+    "rock_climb", "elliptical", "stair_stepper", "yoga", "dance", "skateboarding",
+    "golf", "pilates",
+}
 MAX_GPS_SECONDS = 12 * 3600
 MAX_GPS_POINTS = 4000
 
@@ -1120,7 +1131,7 @@ def add_activity():
         return {"error": "bad id"}, 400
     atype = str(data.get("type") or "").lower()
     if atype not in GPS_TYPES:
-        return {"error": "Activity must be walking, running, or cycling."}, 400
+        return {"error": "Unknown activity type."}, 400
     title = str(data.get("title") or atype.capitalize()).strip()[:80]
     notes = str(data.get("notes") or "").strip()[:300]
     location_label = str(data.get("location") or "").strip()[:120]
@@ -1440,7 +1451,65 @@ def route_svg(route, color="#1f6feb", w=320, h=180):
             f'stroke="{color}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>')
 
 
-TYPE_LABEL = {"running": "Run", "cycling": "Ride", "walking": "Walk"}
+SPEED_TYPES = {"cycling", "mtb", "gravel", "ebike", "emtb", "handcycle", "velomobile", "surf", "sup", "windsurf", "kitesurf", "kayak", "rowing", "canoe", "sailing", "ice_skate", "alpine_ski", "nordic_ski", "skate_nordic_ski", "classic_nordic_ski", "backcountry_ski", "snowboard", "inline_skate", "roller_ski", "skateboarding"}
+TYPE_LABEL = {
+    "running": "Run",
+    "trail_run": "Trail Run",
+    "walking": "Walk",
+    "hike": "Hike",
+    "wheelchair": "Wheelchair",
+    "cycling": "Ride",
+    "mtb": "Mountain Bike Ride",
+    "gravel": "Gravel Ride",
+    "ebike": "E-Bike Ride",
+    "emtb": "E-Mountain Bike Ride",
+    "handcycle": "Handcycle",
+    "velomobile": "Velomobile",
+    "weight_training": "Weight Training",
+    "workout": "Workout",
+    "hybrid_racing": "Hybrid Racing",
+    "hiit": "HIIT",
+    "crossfit": "Crossfit",
+    "physiotherapy": "Physiotherapy",
+    "tennis": "Tennis",
+    "padel": "Padel",
+    "pickleball": "Pickleball",
+    "racquetball": "Racquetball",
+    "squash": "Squash",
+    "badminton": "Badminton",
+    "table_tennis": "Table Tennis",
+    "swim": "Swim",
+    "surf": "Surf",
+    "sup": "Stand Up Paddling",
+    "windsurf": "Windsurf",
+    "kitesurf": "Kitesurf",
+    "kayak": "Kayak",
+    "rowing": "Rowing",
+    "canoe": "Canoe",
+    "sailing": "Sailing",
+    "ice_skate": "Ice Skate",
+    "alpine_ski": "Alpine Ski",
+    "nordic_ski": "Nordic Ski",
+    "skate_nordic_ski": "Skate Nordic Ski",
+    "classic_nordic_ski": "Classic Nordic Ski",
+    "backcountry_ski": "Backcountry Ski",
+    "snowboard": "Snowboard",
+    "snowshoe": "Snowshoe",
+    "football": "Football (Soccer)",
+    "basketball": "Basketball",
+    "volleyball": "Volleyball",
+    "cricket": "Cricket",
+    "inline_skate": "Inline Skate",
+    "roller_ski": "Roller Ski",
+    "rock_climb": "Rock Climb",
+    "elliptical": "Elliptical",
+    "stair_stepper": "Stair Stepper",
+    "yoga": "Yoga",
+    "dance": "Dance",
+    "skateboarding": "Skateboarding",
+    "golf": "Golf",
+    "pilates": "Pilates",
+}
 
 
 def render_public(p, first):
@@ -1449,9 +1518,11 @@ def render_public(p, first):
     if p["kind"] == "activity":
         km = snap["distance_m"] / 1000
         cells = [("Distance", f"{km:.2f} km"), ("Time", _dur(snap["seconds"]))]
-        cells.append(("Avg speed", f"{snap.get('avg_speed_kmh', 0):.1f} km/h") if snap["type"] == "cycling"
+        cells.append(("Avg speed", f"{snap.get('avg_speed_kmh', 0):.1f} km/h") if snap["type"] in SPEED_TYPES
                      else ("Pace", f"{_pace(snap.get('avg_pace_sec_km'))} /km"))
         kind_label = TYPE_LABEL.get(snap["type"], "Activity")
+        if not snap["distance_m"]:  # indoor sports have no distance or pace
+            cells = [("Time", _dur(snap["seconds"]))]
     elif p["kind"] == "session":
         cells = [("Time", _dur(snap["seconds"]))]
         kind_label = "Workout"
@@ -1462,7 +1533,7 @@ def render_public(p, first):
         if snap.get("timed_seconds"):
             cells.append(("Active time", _dur(snap["timed_seconds"])))
         for t, v in snap.get("gps", {}).items():
-            cells.append((TYPE_LABEL.get(t, t).title() + "s", f"{v['distance_m'] / 1000:.1f} km"))
+            cells.append((TYPE_LABEL.get(t, t), f"{v['distance_m'] / 1000:.1f} km" if v["distance_m"] else _dur(v["seconds"])))
     stats = "".join(f'<div class="c"><b>{escape(v)}</b><span>{escape(k)}</span></div>' for k, v in cells[:4])
     title, caption = escape(p["title"]), escape(p.get("caption", ""))
     svg = route_svg(p.get("route") or [])
