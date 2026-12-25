@@ -1172,7 +1172,7 @@ $("signupForm").onsubmit=function(ev){
   if(pw!==$("s_confirm").value)errs.confirm="Passwords do not match.";
   if(!$("s_consent").checked)errs.consent="Please accept the privacy notice to create an account.";
   if(Object.keys(errs).length){showErrors("s_",errs,"signupMsg");setMsg("signupMsg","Please fix the highlighted fields.");return;}
-  v.email=email;v.mobile=mobile;v.password=pw;v.consent=true;
+  v.email=email;v.mobile=mobile;v.password=pw;v.consent=true;v.date=todayLocal();
   var btn=$("signupBtn");btn.disabled=true;
   api("POST","/api/signup",v).then(function(p){
     showWelcome("Welcome!",p);
@@ -1274,6 +1274,7 @@ $("saveProfile").onclick=function(){
   var v=readProfile("p_"),errs=profileErrors(v);
   if(Object.keys(errs).length){showErrors("p_",errs,"profMsg");setMsg("profMsg","Please fix the highlighted fields.");return;}
   var btn=this;btn.disabled=true;
+  v.date=todayLocal();
   api("PUT","/api/me",v).then(function(p){
     me=p;cacheProfile();updateUserUI();renderProfile();setMsg("profMsg","Saved.",true);
   }).catch(function(e){
@@ -1391,13 +1392,17 @@ function setStatus(){
   else{el.textContent="Saved to cloud";el.className="sync";}
 }
 function flush(){return flushProgress().then(flushSessions).then(flushActivities).then(flushPosts);}
+function dequeue(list,item){var j=list.indexOf(item);if(j>-1)list.splice(j,1);}   // remove the item that was sent, not whatever is first by now
 function flushProgress(){
   if(!loggedIn||flushing||!navigator.onLine||!state.pending.length){setStatus();return Promise.resolve();}
   flushing=true;
   function next(){
     if(!state.pending.length){flushing=false;save();setStatus();return Promise.resolve();}
     var p=state.pending[0];
-    return api("PUT","/api/progress/"+p.w+"/"+p.d+"/"+p.i,{done:p.v,date:p.date}).then(function(){state.pending.shift();save();return next();});
+    return api("PUT","/api/progress/"+p.w+"/"+p.d+"/"+p.i,{done:p.v,date:p.date}).then(function(){dequeue(state.pending,p);save();return next();},function(e){
+      if(e&&e.status===400){dequeue(state.pending,p);save();return next();}   // the server refused it, so don't let it block everything else
+      throw e;
+    });
   }
   return next().catch(function(e){flushing=false;if(e&&e.status===401)sessionExpired();else setStatus();});
 }
@@ -2329,8 +2334,8 @@ function flushSessions(){
   function next(){
     if(!sess.queue.length){flushingS=false;saveSess();return Promise.resolve();}
     var q=sess.queue[0];
-    return api("POST","/api/sessions",q).then(function(){sess.queue.shift();saveSess();return next();},function(e){
-      if(e&&e.status===400){sess.queue.shift();saveSess();return next();}   // the server refused it (for example too old), so stop retrying
+    return api("POST","/api/sessions",q).then(function(){dequeue(sess.queue,q);saveSess();return next();},function(e){
+      if(e&&e.status===400){dequeue(sess.queue,q);saveSess();return next();}   // the server refused it (for example too old), so stop retrying
       throw e;
     });
   }
@@ -3040,9 +3045,9 @@ function flushActivities(){
   function next(){
     if(!acts.queue.length){flushingA=false;saveActs();return Promise.resolve();}
     var q=acts.queue[0];
-    return api("POST","/api/activities",q,25000).then(function(){acts.queue.shift();saveActs();return next();},function(e){
+    return api("POST","/api/activities",q,25000).then(function(){dequeue(acts.queue,q);saveActs();return next();},function(e){
       if(e&&(e.status===400||e.status===413)){
-        acts.queue.shift();saveActs();posts.queue=posts.queue.filter(function(p){return p.ref!==q.id;});savePosts();
+        dequeue(acts.queue,q);saveActs();posts.queue=posts.queue.filter(function(p){return p.ref!==q.id;});savePosts();
         toast("An activity could not be saved: "+(e.message||"rejected by the server")+".");return next();
       }
       throw e;
@@ -3326,11 +3331,11 @@ function flushPosts(){
     if(!posts.queue.length){flushingP=false;savePosts();return Promise.resolve();}
     var q=posts.queue[0];
     return api("POST","/api/posts",q).then(function(res){
-      posts.queue.shift();if(res&&res.post)upsertPost(res.post);savePosts();return next();
+      dequeue(posts.queue,q);if(res&&res.post)upsertPost(res.post);savePosts();return next();
     },function(e){
-      if(e&&e.status===409){posts.queue.shift();if(e.data&&e.data.post)upsertPost(e.data.post);savePosts();return next();}
+      if(e&&e.status===409){dequeue(posts.queue,q);if(e.data&&e.data.post)upsertPost(e.data.post);savePosts();return next();}
       if(e&&e.status===404){flushingP=false;savePosts();return Promise.resolve();}      // the activity has not reached the server yet: try again later
-      if(e&&e.status===400){posts.queue.shift();savePosts();toast(e.message||"That post could not be saved.");return next();}
+      if(e&&e.status===400){dequeue(posts.queue,q);savePosts();toast(e.message||"That post could not be saved.");return next();}
       throw e;
     });
   }

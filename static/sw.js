@@ -1,7 +1,7 @@
 // Service worker: the app opens instantly from the saved copy, even if the Render server is asleep.
 // Files are served from the saved copy immediately and refreshed in the background
 // (a new version appears the next time the app is opened). API calls are never cached.
-const CACHE = "workout-tracker-v50";
+const CACHE = "workout-tracker-v51";
 const ASSETS = "sfl-images-v1";   // exercise pictures: downloaded once and kept across app updates (rename if a picture changes)
 const SHELL = [
   "/", "/static/manifest.json", "/static/icon-192.png", "/static/icon-512.png",
@@ -65,7 +65,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/") || url.pathname === "/sw.js") return;
+  if (req.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/") || url.pathname.startsWith("/p/") || url.pathname === "/sw.js") return;
 
   const image = url.pathname.startsWith("/static/exercises/");
   const fixed = image || url.pathname.startsWith("/static/vendor/") || url.pathname.endsWith(".png");

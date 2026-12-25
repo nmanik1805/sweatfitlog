@@ -482,7 +482,7 @@ def signup():
         "mobile": mobile,
         "password_hash": generate_password_hash(data["password"]),
         "recovery_hash": generate_password_hash(norm_recovery(recovery_code)),
-        "weight_log": [{"date": date.today().isoformat(), "kg": clean["weight_kg"]}],
+        "weight_log": [{"date": activity_date(data.get("date")), "kg": clean["weight_kg"]}],
         "failed_logins": 0,
         "locked_until": None,
         "weekly_goal": 4,
@@ -626,7 +626,7 @@ def update_me():
     upd = dict(clean)
     upd["updated"] = utcnow()
     if clean["weight_kg"] != u["weight_kg"]:
-        upd["weight_log"] = merge_weight(list(u.get("weight_log", [])), date.today().isoformat(), clean["weight_kg"])
+        upd["weight_log"] = merge_weight(list(u.get("weight_log", [])), activity_date(data.get("date")), clean["weight_kg"])
     users.update_one({"_id": u["_id"]}, {"$set": upd})
     return jsonify(public(users.find_one({"_id": u["_id"]})))
 
@@ -741,17 +741,6 @@ def set_progress(week, day, idx):
                     activity.delete_one({"_id": aid})
                 else:
                     activity.update_one({"_id": aid}, {"$set": {"n": n}})
-    return {"ok": True}
-
-
-@app.delete("/api/progress/<int:week>")
-def clear_week(week):
-    u = current_user()
-    if not u:
-        return unauthorized()
-    if not valid(week):
-        return {"error": "bad range"}, 400
-    user_progress.delete_one({"_id": f"{u['profile_id']}:{week}"})
     return {"ok": True}
 
 
@@ -1476,8 +1465,6 @@ def render_public(p, first):
             cells.append((TYPE_LABEL.get(t, t).title() + "s", f"{v['distance_m'] / 1000:.1f} km"))
     stats = "".join(f'<div class="c"><b>{escape(v)}</b><span>{escape(k)}</span></div>' for k, v in cells[:4])
     title, caption = escape(p["title"]), escape(p.get("caption", ""))
-    place = escape(snap.get("location", "") or "")
-    place_html = f'<div class="who">&#128205; {place}</div>' if place else ""
     svg = route_svg(p.get("route") or [])
     cap_html = f'<p class="cap">{caption}</p>' if caption else ""
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
@@ -1494,7 +1481,7 @@ def render_public(p, first):
 .note{{text-align:center;color:#6b7685;font-size:.72rem;margin:10px 0 24px}}</style></head><body>
 <div class="top">SweatFitLog</div>
 <div class="card"><div class="who">{escape(first)} &middot; {escape(kind_label)} &middot; {escape(p['date'])}</div>
-<h1>{title}</h1>{place_html}{cap_html}{svg}<div class="stats">{stats}</div>
+<h1>{title}</h1>{cap_html}{svg}<div class="stats">{stats}</div>
 <a class="cta" href="/">Track your own workouts on SweatFitLog</a></div>
 <div class="note">Route start and end are hidden for privacy.</div></body></html>"""
 
